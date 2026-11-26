@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, Camera, Check, ChevronRight, Image as ImageIcon, LayoutList, Layers, Minus, Plane, Plus, RotateCcw, Square, Volume2, Wifi, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import menuAsset from "@/assets/demo-menu.png.asset.json";
+import { StyleSwitcher } from "@/components/StyleSwitcher";
 import { DEMO_DISHES, IMG_W, PAGES, composeOrder, haptic, type DecodedDish, type Segment } from "@/nomayd/data";
 
 export const Route = createFileRoute("/")({
@@ -65,6 +66,7 @@ function App() {
 
   return (
     <div className="mx-auto flex h-dvh max-w-[440px] flex-col overflow-hidden bg-background">
+      <StyleSwitcher />
       <AnimatePresence mode="wait" initial={false}>
         {screen === "home" && (
           <Slide key="home"><Home onDemo={() => { haptic(); setPage(0); setScreen("menu"); }} /></Slide>
