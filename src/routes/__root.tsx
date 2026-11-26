@@ -81,7 +81,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { name: "theme-color", content: "#E9784A" },
+      { name: "theme-color", content: "#FBF8F2" },
       { title: "Nomayd — menu translator" },
       { name: "description", content: "Point at a menu, tap dishes, and order out loud in the local language." },
       { property: "og:type", content: "website" },
@@ -107,7 +107,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-style="paris">
       <head>
         <HeadContent />
       </head>

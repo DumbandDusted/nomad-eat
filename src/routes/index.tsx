@@ -1,18 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Camera, Check, ChevronRight, Image as ImageIcon, LayoutList, Layers, Minus, Plane, Plus, RotateCcw, Square, Volume2, Wifi, X } from "lucide-react";
+import { ArrowLeft, Check, Minus, Plus, RotateCcw, Square, Volume2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import menuAsset from "@/assets/demo-menu.png.asset.json";
-import { StyleSwitcher } from "@/components/StyleSwitcher";
-import { DEMO_DISHES, IMG_W, PAGES, composeOrder, haptic, type DecodedDish, type Segment } from "@/nomayd/data";
+import { haptic, type DecodedDish, type Segment } from "@/nomayd/data";
+import { MENUS, VOICE, composeFor, type Lang, type MenuDef } from "@/nomayd/menus";
+import { feel } from "@/nomayd/sound";
+import { MuteToggle } from "@/nomayd/MuteToggle";
+import { Onboarding } from "@/nomayd/Onboarding";
+import { Journal, type MenuMeta } from "@/nomayd/Journal";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Nomayd — tap dishes, order out loud" },
-      { name: "description", content: "Translate a menu in place, pick your dishes, and let your phone order politely in the local language." },
-      { property: "og:title", content: "Nomayd — tap dishes, order out loud" },
-      { property: "og:description", content: "In-place menu translation and spoken ordering that works offline." },
+      { title: "Nomayd — your dining journal for foreign menus" },
+      { name: "description", content: "Translate any menu in place, tap the dishes you want, and let your phone order politely in the local language." },
+      { property: "og:title", content: "Nomayd — your dining journal for foreign menus" },
+      { property: "og:description", content: "Before and after menu translation, tap-to-pick dishes, and spoken ordering." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -20,65 +23,84 @@ export const Route = createFileRoute("/")({
   component: App,
 });
 
-type Screen = "home" | "menu" | "order" | "speak";
+type Screen = "boot" | "onboarding" | "home" | "menu" | "order" | "speak";
+type Cart = Record<string, number>;
 const spring = { type: "spring", stiffness: 420, damping: 32 } as const;
+const K_ONB = "nomayd-onboarded", K_META = "nomayd-journal", K_HIDE = "nomayd-hidden";
 
-function useOnline() {
-  const [on, setOn] = useState(true);
-  useEffect(() => {
-    const u = () => setOn(navigator.onLine);
-    u();
-    window.addEventListener("online", u);
-    window.addEventListener("offline", u);
-    return () => { window.removeEventListener("online", u); window.removeEventListener("offline", u); };
-  }, []);
-  return on;
+function readJSON<T>(k: string, fallback: T): T {
+  try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
 }
 
 function App() {
-  const [screen, setScreen] = useState<Screen>("home");
+  const [screen, setScreen] = useState<Screen>("boot");
+  const [menuId, setMenuId] = useState("tokyo");
   const [page, setPage] = useState(0);
-  const [selected, setSelected] = useState<string[]>([]); // current page picks, not yet added
-  const [cart, setCart] = useState<Record<string, number>>({});
+  const [selected, setSelected] = useState<string[]>([]);
+  const [carts, setCarts] = useState<Record<string, Cart>>({});
   const [sheet, setSheet] = useState<DecodedDish[] | null>(null);
+  const [picker, setPicker] = useState(false);
+  const [meta, setMeta] = useState<Record<string, MenuMeta>>({});
+  const [hidden, setHidden] = useState<string[]>([]);
 
-  const byId = useMemo(() => Object.fromEntries(DEMO_DISHES.map((d) => [d.id, d])), []);
-  const cartItems = Object.entries(cart).filter(([, q]) => q > 0).map(([id, qty]) => ({ dish: byId[id]!, qty }));
+  useEffect(() => {
+    setMeta(readJSON(K_META, {}));
+    setHidden(readJSON(K_HIDE, []));
+    setScreen(localStorage.getItem(K_ONB) ? "home" : "onboarding");
+  }, []);
+  const saveMeta = (id: string, patch: MenuMeta) => setMeta((m) => { const n = { ...m, [id]: { ...m[id], ...patch } }; localStorage.setItem(K_META, JSON.stringify(n)); return n; });
+  const saveHidden = (h: string[]) => { setHidden(h); localStorage.setItem(K_HIDE, JSON.stringify(h)); };
+
+  const menu = MENUS.find((m) => m.id === menuId) ?? MENUS[0]!;
+  const cart = carts[menu.id] ?? {};
+  const byId = useMemo(() => Object.fromEntries(menu.dishes.map((d) => [d.id, d])), [menu]);
+  const cartItems = Object.entries(cart).filter(([id, q]) => q > 0 && byId[id]).map(([id, qty]) => ({ dish: byId[id]!, qty }));
+  const cartCount = cartItems.reduce((a, b) => a + b.qty, 0);
+  const setCart = (f: (c: Cart) => Cart) => setCarts((all) => ({ ...all, [menu.id]: f(all[menu.id] ?? {}) }));
+  const setQty = (id: string, q: number) => { setCart((c) => ({ ...c, [id]: Math.max(0, q) })); };
 
   const addSelection = () => {
-    const picked = selected.map((id) => byId[id]!);
+    const picked = selected.map((id) => byId[id]).filter((d): d is DecodedDish => !!d);
     setCart((c) => { const n = { ...c }; picked.forEach((d) => { n[d.id] = (n[d.id] ?? 0) + 1; }); return n; });
     setSelected([]);
     return picked;
   };
-
   const onFabTap = () => {
     if (selected.length === 0 && cartItems.length === 0) { haptic([20, 40, 20]); return; }
-    haptic(18);
+    feel.select();
     setSheet(addSelection());
   };
-  const onFabHold = () => {
-    haptic([30, 30, 60]);
-    addSelection();
-    setSheet(null);
-    setScreen("speak");
-  };
+  const speakNow = () => { saveMeta(menu.id, { lastOrder: cartCount || selected.length }); setScreen("speak"); };
+  const onFabHold = () => { feel.done(); addSelection(); setSheet(null); speakNow(); };
+  const finishOnboarding = () => { localStorage.setItem(K_ONB, "1"); setScreen("home"); };
 
   return (
     <div className="mx-auto flex h-dvh max-w-[440px] flex-col overflow-hidden bg-background">
-      <StyleSwitcher />
+      <MuteToggle />
       <AnimatePresence mode="wait" initial={false}>
+        {screen === "onboarding" && <Slide key="onb"><Onboarding onFinish={finishOnboarding} /></Slide>}
         {screen === "home" && (
-          <Slide key="home"><Home onDemo={() => { haptic(); setPage(0); setScreen("menu"); }} /></Slide>
+          <Slide key="home">
+            <Journal
+              menus={MENUS.filter((m) => !hidden.includes(m.id))}
+              meta={meta}
+              hidden={hidden.length}
+              onOpen={(m) => { feel.page(); setMenuId(m.id); setPage(0); setSelected([]); saveMeta(m.id, { opened: Date.now() }); setScreen("menu"); }}
+              onDelete={(id) => saveHidden([...hidden, id])}
+              onRestore={() => saveHidden([])}
+              onReplay={() => setScreen("onboarding")}
+            />
+          </Slide>
         )}
         {screen === "menu" && (
-          <Slide key="menu">
+          <Slide key={`menu-${menu.id}`}>
             <MenuScreen
+              menu={menu}
               page={page}
-              setPage={setPage}
+              setPage={(n) => { feel.page(); setPage(n); }}
               selected={selected}
-              cartCount={cartItems.reduce((a, b) => a + b.qty, 0)}
-              toggle={(id) => { haptic(10); setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); }}
+              cartCount={cartCount}
+              toggle={(id) => { const on = selected.includes(id); (on ? feel.deselect : feel.select)(); setSelected((s) => (on ? s.filter((x) => x !== id) : [...s, id])); }}
               onBack={() => setScreen("home")}
               onTap={onFabTap}
               onHold={onFabHold}
@@ -87,28 +109,25 @@ function App() {
         )}
         {screen === "order" && (
           <Slide key="order">
-            <OrderScreen
-              items={cartItems}
-              setQty={(id, q) => { haptic(8); setCart((c) => ({ ...c, [id]: Math.max(0, q) })); }}
-              onBack={() => setScreen("menu")}
-              onSpeak={() => { haptic([20, 30, 40]); setScreen("speak"); }}
-            />
+            <OrderScreen items={cartItems} setQty={setQty} onBack={() => setScreen("menu")} onMore={() => { feel.tap(); setPicker(true); }} onSpeak={() => { feel.done(); speakNow(); }} />
           </Slide>
         )}
         {screen === "speak" && (
           <Slide key="speak">
-            <SpeakScreen segments={composeOrder(cartItems)} onClose={() => setScreen("order")} />
+            <SpeakScreen segments={composeFor(menu.lang, cartItems)} lang={menu.lang} onClose={() => setScreen("order")} />
           </Slide>
         )}
       </AnimatePresence>
 
       <AddedSheet
         dishes={sheet}
-        total={cartItems.length}
+        total={cartCount}
         onClose={() => setSheet(null)}
-        onMore={() => { setSheet(null); setPage((p) => (p + 1) % PAGES.length); haptic(); }}
-        onDone={() => { setSheet(null); haptic([15, 25, 15]); setScreen("order"); }}
+        onMore={() => { setSheet(null); feel.tap(); setPicker(true); }}
+        onDone={() => { setSheet(null); feel.done(); setScreen("order"); }}
       />
+      <PickerSheet open={picker} menu={menu} cart={cart} setQty={setQty} onClose={() => setPicker(false)}
+        onDone={() => { setPicker(false); feel.done(); setScreen("order"); }} />
     </div>
   );
 }
@@ -121,113 +140,59 @@ function Slide({ children }: { children: React.ReactNode }) {
   );
 }
 
-function NetBadge() {
-  const online = useOnline();
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-card/90 px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm">
-      {online ? <Wifi className="h-3.5 w-3.5 text-jade" /> : <Plane className="h-3.5 w-3.5 text-jade" />}
-      {online ? "On-device" : "Offline · On-device"}
-    </span>
-  );
-}
-
-/* ---------------- Home ---------------- */
-function Home({ onDemo }: { onDemo: () => void }) {
-  const [note, setNote] = useState(false);
-  return (
-    <div className="flex flex-1 flex-col">
-      <div className="relative rounded-b-[2.5rem] bg-primary px-6 pb-10 pt-[max(env(safe-area-inset-top),1.25rem)] text-primary-foreground">
-        <div className="flex items-center justify-between">
-          <span className="font-display text-2xl">nomayd</span>
-          <NetBadge />
-        </div>
-        <p className="mt-10 text-sm opacity-80">Japanese → English</p>
-        <h1 className="mt-2 font-display text-[2.4rem] leading-[1.05]">Point. Tap.<br />Order out loud.</h1>
-        <p className="mt-4 max-w-[19rem] text-[15px] leading-relaxed opacity-85">Translations sit right on the menu. Pick your dishes and your phone asks for them politely.</p>
-        <Wave className="mt-8 h-16" />
-      </div>
-      <div className="flex flex-1 flex-col justify-end gap-3 px-6 pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-6">
-        <button onClick={onDemo} className="group flex items-center gap-4 rounded-3xl bg-card p-4 text-left shadow-soft active:scale-[0.98] transition">
-          <img src={menuAsset.url} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover object-top" />
-          <div className="min-w-0 flex-1">
-            <p className="font-bold">Try the demo menu</p>
-            <p className="text-sm text-muted-foreground">Chicken bowl shop · 2 pages</p>
-          </div>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition group-active:translate-x-1" />
-        </button>
-        <div className="grid grid-cols-2 gap-3">
-          <button onClick={() => { haptic(); setNote(true); }} className="flex items-center justify-center gap-2 rounded-2xl bg-secondary py-4 font-semibold text-secondary-foreground active:scale-[0.97] transition"><Camera className="h-5 w-5" />Scan</button>
-          <button onClick={() => { haptic(); setNote(true); }} className="flex items-center justify-center gap-2 rounded-2xl bg-secondary py-4 font-semibold text-secondary-foreground active:scale-[0.97] transition"><ImageIcon className="h-5 w-5" />Gallery</button>
-        </div>
-        <AnimatePresence>
-          {note && (
-            <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-2xl bg-accent px-4 py-3 text-sm text-accent-foreground">
-              Live scanning runs on the on-device reader in the Android build. Use the demo menu to try the full flow here.
-            </motion.p>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
-  );
-}
-
 /* ---------------- Menu ---------------- */
-function MenuScreen(p: { page: number; setPage: (n: number) => void; selected: string[]; cartCount: number; toggle: (id: string) => void; onBack: () => void; onTap: () => void; onHold: () => void }) {
-  const [view, setView] = useState<"overlay" | "list">("overlay");
-  const pg = PAGES[p.page]!;
-  const dishes = DEMO_DISHES.filter((d) => d.page === p.page);
+function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => void; selected: string[]; cartCount: number; toggle: (id: string) => void; onBack: () => void; onTap: () => void; onHold: () => void }) {
+  const [after, setAfter] = useState(true);
+  const { menu } = p;
+  const pg = menu.pages[p.page] ?? menu.pages[0]!;
+  const dishes = menu.dishes.filter((d) => d.page === p.page);
   const cropH = pg.y1 - pg.y0;
+  const multi = menu.pages.length > 1;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 pb-3 pt-[max(env(safe-area-inset-top),1rem)]">
-        <IconBtn onClick={p.onBack} label="Back"><ArrowLeft className="h-5 w-5" /></IconBtn>
+      <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 pb-2 pr-14 pt-[max(env(safe-area-inset-top),0.75rem)]">
+        <IconBtn onClick={p.onBack} label="Back to journal"><ArrowLeft className="h-5 w-5" /></IconBtn>
         <div className="min-w-0">
-          <p className="truncate font-display text-xl leading-tight">{pg.label}</p>
-          <div className="mt-1 flex gap-1.5">
-            {PAGES.map((_, i) => (
-              <button key={i} aria-label={`Page ${i + 1}`} onClick={() => { haptic(6); p.setPage(i); }} className={`h-1.5 rounded-full transition-all ${i === p.page ? "w-6 bg-primary" : "w-1.5 bg-border"}`} />
-            ))}
-          </div>
+          <p className="truncate font-display text-xl leading-tight">{menu.name}</p>
+          <p className="truncate text-xs text-muted-foreground">{pg.label}{multi ? ` · page ${p.page + 1} of ${menu.pages.length}` : ""}</p>
         </div>
-        <div className="flex rounded-full bg-secondary p-1">
-          {(["overlay", "list"] as const).map((v) => (
-            <button key={v} aria-label={v} onClick={() => { haptic(6); setView(v); }} className="relative grid h-8 w-10 place-items-center rounded-full">
-              {view === v && <motion.span layoutId="seg" className="absolute inset-0 rounded-full bg-card shadow-sm" transition={spring} />}
-              {v === "overlay" ? <Layers className="relative h-4 w-4" /> : <LayoutList className="relative h-4 w-4" />}
+      </header>
+      <div className="px-4 pb-3">
+        <div role="group" aria-label="Before and after" className="relative grid grid-cols-2 rounded-full border border-border bg-secondary p-1 text-sm font-semibold">
+          {([false, true] as const).map((v) => (
+            <button key={String(v)} aria-pressed={after === v} onClick={() => { if (after !== v) { feel.toggle(); setAfter(v); } }} className="relative rounded-full py-2">
+              {after === v && <motion.span layoutId="ba" className="absolute inset-0 rounded-full bg-primary shadow-sm" transition={spring} />}
+              <span className={`relative ${after === v ? "text-primary-foreground" : "text-muted-foreground"}`}>{v ? "After · English" : "Before · Original"}</span>
             </button>
           ))}
         </div>
-      </header>
+      </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-36">
-        {view === "overlay" ? (
-          <motion.div key={`o${p.page}`} initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="relative overflow-hidden rounded-3xl shadow-soft" style={{ aspectRatio: `${IMG_W} / ${cropH}`, containerType: "inline-size" }}>
-            <img src={menuAsset.url} alt="Menu page" className="absolute left-0 w-full max-w-none select-none" style={{ top: `${(-pg.y0 / cropH) * 100}%` }} draggable={false} />
-            {dishes.map((d, i) => <OverlayPill key={d.id} dish={d} y0={pg.y0} cropH={cropH} index={i} on={p.selected.includes(d.id)} onClick={() => p.toggle(d.id)} />)}
-          </motion.div>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {dishes.map((d, i) => {
-              const on = p.selected.includes(d.id);
-              return (
-                <motion.li key={d.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
-                  <button onClick={() => p.toggle(d.id)} className={`flex w-full items-center gap-3 rounded-3xl p-4 text-left transition active:scale-[0.98] ${on ? "bg-accent ring-2 ring-primary" : "bg-card"}`}>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-jp text-lg font-bold">{d.localName}</p>
-                      <p className="truncate text-sm text-muted-foreground">{d.englishName}</p>
-                    </div>
-                    <span className="shrink-0 text-sm font-bold">{d.priceText}</span>
-                    <Tick on={on} />
-                  </button>
-                </motion.li>
-              );
-            })}
-          </ul>
+        <motion.div
+          key={`p${p.page}`}
+          initial={{ opacity: 0, rotateY: 8 }} animate={{ opacity: 1, rotateY: 0 }} transition={{ duration: 0.4 }}
+          drag={multi ? "x" : false} dragConstraints={{ left: 0, right: 0 }} dragElastic={0.2}
+          onDragEnd={(_, i) => { if (i.offset.x < -70 && p.page < menu.pages.length - 1) p.setPage(p.page + 1); else if (i.offset.x > 70 && p.page > 0) p.setPage(p.page - 1); }}
+          className={`ident-${menu.identity} relative overflow-hidden rounded-3xl border border-border shadow-soft`}
+          style={{ aspectRatio: `${menu.w} / ${cropH}`, containerType: "inline-size" }}
+        >
+          <img src={menu.image} alt={`${menu.name} menu, ${pg.label}`} className="pointer-events-none absolute left-0 w-full max-w-none select-none" style={{ top: `${(-pg.y0 / cropH) * 100}%` }} draggable={false} />
+          <AnimatePresence>
+            {after && dishes.map((d, i) => <OverlayPill key={d.id} menu={menu} dish={d} y0={pg.y0} cropH={cropH} index={i} on={p.selected.includes(d.id)} onClick={() => p.toggle(d.id)} />)}
+          </AnimatePresence>
+        </motion.div>
+        {multi && (
+          <div className="mt-3 flex items-center justify-center gap-2">
+            {menu.pages.map((_, i) => (
+              <button key={i} aria-label={`Page ${i + 1}`} onClick={() => { if (i !== p.page) p.setPage(i); }} className={`h-1.5 rounded-full transition-all ${i === p.page ? "w-6 bg-primary" : "w-1.5 bg-border"}`} />
+            ))}
+          </div>
         )}
-        <Picks ids={p.selected} />
+        <Picks dishes={p.selected.map((id) => menu.dishes.find((d) => d.id === id)).filter((d): d is DecodedDish => !!d)} />
         <p className="mt-4 text-center text-sm text-muted-foreground">
-          {p.selected.length ? `${p.selected.length} selected · tap the button to add` : "Tap each dish you want. Hold the button to order instantly."}
+          {!after ? "Switch to After to tap dishes." : p.selected.length ? `${p.selected.length} selected · tap the button to add` : multi ? "Tap each dish you want. Swipe the menu to turn the page." : "Tap each dish you want. Hold the button to order instantly."}
         </p>
       </div>
 
@@ -236,21 +201,26 @@ function MenuScreen(p: { page: number; setPage: (n: number) => void; selected: s
   );
 }
 
-function OverlayPill({ dish, y0, cropH, on, onClick, index }: { dish: DecodedDish; y0: number; cropH: number; on: boolean; onClick: () => void; index: number }) {
+function OverlayPill({ menu, dish, y0, cropH, on, onClick, index }: { menu: MenuDef; dish: DecodedDish; y0: number; cropH: number; on: boolean; onClick: () => void; index: number }) {
   const { x, y, w, h } = dish.box;
-  const name = dish.englishName;
-  const lines = name.length > 14 && w / h < 5.5 ? (w / h < 1.8 ? 3 : 2) : 1;
+  const name = menu.overlay === "local" ? dish.localName : dish.englishName;
+  // Tokyo boxes are irregular, so text wraps to fit; the others read as one even line like the print.
+  const wrap = menu.identity === "tokyo";
+  const lines = wrap && name.length > 14 && w / h < 5.5 ? (w / h < 1.8 ? 3 : 2) : 1;
   const perLine = Math.ceil(name.length / lines);
-  const fs = Math.min((h / lines) * 0.78, w / (perLine * 0.56));
+  const cw = menu.identity === "tapas" ? 0.62 : 0.52;
+  const fs = wrap ? Math.min((h / lines) * 0.78, w / (perLine * cw)) : Math.min(h * 0.62, (w * 1.6) / (name.length * cw));
   return (
     <motion.button
-      onClick={onClick}
+      onClick={(e) => { e.stopPropagation(); onClick(); }}
       aria-pressed={on}
+      aria-label={`${dish.englishName}, ${dish.priceText}`}
       initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: on ? 1.04 : 1, y: on ? -2 : 0 }}
-      transition={{ ...spring, delay: index * 0.025 }}
-      className={`absolute flex items-center justify-center rounded-[0.35em] text-center font-extrabold leading-[1.05] tracking-tight transition-colors ${on ? "bg-primary text-primary-foreground shadow-soft ring-2 ring-card" : "bg-card/95 text-menu-ink shadow-sm"}`}
-      style={{ left: `${(x / IMG_W) * 100}%`, top: `${((y - y0) / cropH) * 100}%`, width: `${(w / IMG_W) * 100}%`, height: `${(h / cropH) * 100}%`, fontSize: `${(fs / IMG_W) * 100}cqw` }}
+      animate={{ opacity: 1, scale: on ? 1.05 : 1, y: on ? -2 : 0 }}
+      exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.15 } }}
+      transition={{ ...spring, delay: index * 0.02 }}
+      className={`overlay-pill absolute flex items-center px-[0.2em] ${wrap ? "justify-center text-center" : "justify-start text-left"} leading-[1.05] tracking-tight transition-colors ${on ? "shadow-soft ring-2 ring-card" : "shadow-sm"}`}
+      style={{ left: `${(x / menu.w) * 100}%`, top: `${((y - y0) / cropH) * 100}%`, ...(wrap ? { width: `${(w / menu.w) * 100}%` } : { minWidth: `${(w / menu.w) * 100}%`, whiteSpace: "nowrap" }), height: `${(h / cropH) * 100}%`, fontSize: `${(fs / menu.w) * 100}cqw` }}
     >
       {name}
       <AnimatePresence>
@@ -321,35 +291,17 @@ function BottomBar({ count, cartCount, onTap, onHold }: { count: number; cartCou
   );
 }
 
-/* ---------------- Added sheet ---------------- */
-function AddedSheet({ dishes, total, onClose, onMore, onDone }: { dishes: DecodedDish[] | null; total: number; onClose: () => void; onMore: () => void; onDone: () => void }) {
+/* ---------------- Sheets ---------------- */
+function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
   return (
     <AnimatePresence>
-      {dishes && (
+      {open && (
         <>
           <motion.div className="fixed inset-0 z-40 bg-foreground/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <motion.div className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-[440px] rounded-t-[1.75rem] bg-card px-6 pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-3" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={spring}
+          <motion.div className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] max-w-[440px] flex-col rounded-t-[1.75rem] bg-card px-6 pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-3" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={spring}
             drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.5 }} onDragEnd={(_, i) => { if (i.offset.y > 90) onClose(); }}>
-            <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-border" />
-            <p className="text-sm font-semibold text-primary">{dishes.length ? `Added ${dishes.length}` : "Your order"} · {total} dish{total === 1 ? "" : "es"} total</p>
-            <h2 className="mt-1 font-display text-2xl">Anything else?</h2>
-            {dishes.length > 0 && (
-              <ul className="mt-4 flex flex-col gap-2">
-                {dishes.map((d, i) => (
-                  <motion.li key={d.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.05 }} className="flex items-center gap-3 rounded-2xl bg-muted px-4 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-jp text-lg font-bold">{d.localName}</p>
-                      <p className="truncate text-xs text-muted-foreground">{d.englishName}</p>
-                    </div>
-                    <Check className="h-4 w-4 shrink-0 text-jade" />
-                  </motion.li>
-                ))}
-              </ul>
-            )}
-            <div className="mt-6 grid grid-cols-2 gap-3">
-              <button onClick={onMore} className="rounded-2xl bg-secondary py-4 font-bold text-secondary-foreground active:scale-[0.97] transition">Add more items</button>
-              <button onClick={onDone} disabled={total === 0} className="rounded-2xl bg-primary py-4 font-bold text-primary-foreground shadow-soft active:scale-[0.97] transition disabled:opacity-40">That's all</button>
-            </div>
+            <div className="mx-auto mb-5 h-1.5 w-10 shrink-0 rounded-full bg-border" />
+            {children}
           </motion.div>
         </>
       )}
@@ -357,39 +309,100 @@ function AddedSheet({ dishes, total, onClose, onMore, onDone }: { dishes: Decode
   );
 }
 
+function AddedSheet({ dishes, total, onClose, onMore, onDone }: { dishes: DecodedDish[] | null; total: number; onClose: () => void; onMore: () => void; onDone: () => void }) {
+  return (
+    <Sheet open={!!dishes} onClose={onClose}>
+      <p className="text-sm font-semibold text-accent-foreground">{dishes?.length ? `Added ${dishes.length}` : "Your order"} · {total} item{total === 1 ? "" : "s"} total</p>
+      <h2 className="mt-1 font-display text-3xl">Anything else?</h2>
+      {!!dishes?.length && (
+        <ul className="mt-4 flex flex-col gap-2 overflow-y-auto">
+          {dishes.map((d, i) => (
+            <motion.li key={d.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.05 }} className="flex items-center gap-3 rounded-2xl bg-muted px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-jp text-lg font-bold">{d.localName}</p>
+                <p className="truncate text-xs text-muted-foreground">{d.englishName}</p>
+              </div>
+              <Check className="h-4 w-4 shrink-0 text-accent-foreground" />
+            </motion.li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-6 grid grid-cols-2 gap-3">
+        <button onClick={onMore} className="rounded-2xl border border-accent bg-secondary py-4 font-semibold text-secondary-foreground active:scale-[0.97] transition">Add more items</button>
+        <button onClick={onDone} disabled={total === 0} className="rounded-2xl bg-primary py-4 font-semibold text-primary-foreground shadow-soft active:scale-[0.97] transition disabled:opacity-40">That's all</button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Every dish on the current menu with + / − steppers. */
+function PickerSheet({ open, menu, cart, setQty, onClose, onDone }: { open: boolean; menu: MenuDef; cart: Cart; setQty: (id: string, q: number) => void; onClose: () => void; onDone: () => void }) {
+  const total = Object.values(cart).reduce((a, b) => a + b, 0);
+  return (
+    <Sheet open={open} onClose={onClose}>
+      <p className="text-sm font-semibold text-accent-foreground">{menu.name} · {total} item{total === 1 ? "" : "s"}</p>
+      <h2 className="mt-1 font-display text-3xl">Add or remove dishes</h2>
+      <ul className="-mx-2 mt-4 min-h-0 flex-1 overflow-y-auto px-2" onPointerDownCapture={(e) => e.stopPropagation()}>
+        {menu.pages.map((pg, pi) => (
+          <li key={pi}>
+            <p className="mb-1 mt-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{pg.label}</p>
+            <ul>
+              {menu.dishes.filter((d) => d.page === pi).map((d) => (
+                <li key={d.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-lg leading-tight">{d.englishName}</p>
+                    <p className="truncate text-xs text-muted-foreground">{d.localName} · {d.priceText}</p>
+                  </div>
+                  <Stepper qty={cart[d.id] ?? 0} onChange={(q) => setQty(d.id, q)} label={d.englishName} />
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      <button onClick={onDone} disabled={total === 0} className="mt-4 shrink-0 rounded-2xl bg-primary py-4 font-semibold text-primary-foreground shadow-soft active:scale-[0.98] transition disabled:opacity-40">Review order</button>
+    </Sheet>
+  );
+}
+
+function Stepper({ qty, onChange, label }: { qty: number; onChange: (q: number) => void; label: string }) {
+  return (
+    <div className="flex shrink-0 items-center gap-1 rounded-full bg-muted p-1">
+      <button aria-label={`Less ${label}`} disabled={qty === 0} onClick={() => { feel.deselect(); onChange(qty - 1); }} className="grid h-8 w-8 place-items-center rounded-full bg-card disabled:opacity-40">{qty === 1 ? <X className="h-4 w-4" /> : <Minus className="h-4 w-4" />}</button>
+      <span className="w-6 text-center font-semibold tabular-nums">{qty}</span>
+      <button aria-label={`More ${label}`} onClick={() => { feel.select(); onChange(qty + 1); }} className="grid h-8 w-8 place-items-center rounded-full bg-card"><Plus className="h-4 w-4" /></button>
+    </div>
+  );
+}
+
 /* ---------------- Order list ---------------- */
-function OrderScreen({ items, setQty, onBack, onSpeak }: { items: { dish: DecodedDish; qty: number }[]; setQty: (id: string, q: number) => void; onBack: () => void; onSpeak: () => void }) {
+function OrderScreen({ items, setQty, onBack, onMore, onSpeak }: { items: { dish: DecodedDish; qty: number }[]; setQty: (id: string, q: number) => void; onBack: () => void; onMore: () => void; onSpeak: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center gap-3 px-4 pb-2 pt-[max(env(safe-area-inset-top),1rem)]">
+      <header className="flex items-center gap-3 px-4 pb-2 pr-14 pt-[max(env(safe-area-inset-top),0.75rem)]">
         <IconBtn onClick={onBack} label="Back to menu"><ArrowLeft className="h-5 w-5" /></IconBtn>
-        <span className="flex-1" />
-        <NetBadge />
       </header>
       <div className="px-6 pt-2">
-        <p className="text-sm text-muted-foreground">Show or say</p>
-        <h1 className="font-display text-[2rem] leading-tight">Your order</h1>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-accent-foreground/80">L'addition</p>
+        <h1 className="font-display text-[2.4rem] leading-tight">Your order</h1>
       </div>
       <ul className="mt-4 min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <AnimatePresence initial={false}>
           {items.map(({ dish, qty }) => (
-            <motion.li key={dish.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, marginBottom: 0 }} className="mb-2 flex items-center gap-3 rounded-3xl bg-card p-4">
-              <div className="min-w-0 flex-1">
+            <motion.li key={dish.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, marginBottom: 0 }} className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-3xl border border-border bg-card p-4">
+              <div className="min-w-0">
                 <p className="font-jp text-2xl font-bold leading-tight">{dish.localName}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{dish.romanized} · {dish.englishName}</p>
+                <p className="mt-1 truncate text-xs text-muted-foreground">{dish.romanized === dish.localName ? dish.englishName : `${dish.romanized} · ${dish.englishName}`}</p>
               </div>
-              <div className="flex shrink-0 items-center gap-1 rounded-full bg-muted p-1">
-                <button aria-label="Less" onClick={() => setQty(dish.id, qty - 1)} className="grid h-8 w-8 place-items-center rounded-full bg-card">{qty === 1 ? <X className="h-4 w-4" /> : <Minus className="h-4 w-4" />}</button>
-                <span className="w-6 text-center font-bold">{qty}</span>
-                <button aria-label="More" onClick={() => setQty(dish.id, qty + 1)} className="grid h-8 w-8 place-items-center rounded-full bg-card"><Plus className="h-4 w-4" /></button>
-              </div>
+              <Stepper qty={qty} onChange={(q) => setQty(dish.id, q)} label={dish.englishName} />
             </motion.li>
           ))}
         </AnimatePresence>
-        {items.length === 0 && <p className="py-16 text-center text-muted-foreground">No dishes yet — head back and tap a few.</p>}
+        {items.length === 0 && <p className="py-16 text-center text-muted-foreground">No dishes yet — add a few.</p>}
+        <button onClick={onMore} className="mt-2 flex w-full items-center justify-center gap-2 rounded-3xl border border-dashed border-accent py-4 font-semibold"><Plus className="h-4 w-4" />Add more items</button>
       </ul>
       <div className="px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-2">
-        <button onClick={onSpeak} disabled={!items.length} className="flex h-16 w-full items-center justify-center gap-3 rounded-full bg-primary text-lg font-bold text-primary-foreground shadow-soft transition active:scale-[0.98] disabled:opacity-40">
+        <button onClick={onSpeak} disabled={!items.length} className="flex h-16 w-full items-center justify-center gap-3 rounded-full bg-primary text-lg font-semibold text-primary-foreground shadow-soft transition active:scale-[0.98] disabled:opacity-40">
           <Volume2 className="h-6 w-6" /> Speak my order
         </button>
       </div>
@@ -398,7 +411,7 @@ function OrderScreen({ items, setQty, onBack, onSpeak }: { items: { dish: Decode
 }
 
 /* ---------------- Speak ---------------- */
-function SpeakScreen({ segments, onClose }: { segments: Segment[]; onClose: () => void }) {
+function SpeakScreen({ segments, lang, onClose }: { segments: Segment[]; lang: Lang; onClose: () => void }) {
   const [active, setActive] = useState(-1);
   const [run, setRun] = useState(0);
   const [elapsed, setElapsed] = useState(0);
@@ -407,16 +420,16 @@ function SpeakScreen({ segments, onClose }: { segments: Segment[]; onClose: () =
   useEffect(() => {
     let cancelled = false;
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-    const voice = synth?.getVoices().find((v) => v.lang.startsWith("ja"));
+    const voice = synth?.getVoices().find((v) => v.lang.startsWith(lang));
     const say = (i: number) => {
       if (cancelled) return;
-      if (i >= segments.length) { setActive(segments.length); haptic([10, 40, 10]); return; }
+      if (i >= segments.length) { setActive(segments.length); feel.done(); return; }
       setActive(i);
       haptic(8);
       const next = () => window.setTimeout(() => say(i + 1), 180);
       if (synth && voice) {
         const u = new SpeechSynthesisUtterance(segments[i]!.local);
-        u.lang = "ja-JP"; u.voice = voice; u.rate = 0.9;
+        u.lang = VOICE[lang]; u.voice = voice; u.rate = 0.9;
         u.onend = () => next();
         u.onerror = () => next();
         synth.speak(u);
@@ -428,7 +441,7 @@ function SpeakScreen({ segments, onClose }: { segments: Segment[]; onClose: () =
     haptic([20, 30, 20]);
     const t = window.setTimeout(() => say(0), 350);
     return () => { cancelled = true; window.clearTimeout(t); synth?.cancel(); };
-  }, [run, segments]);
+  }, [run, segments, lang]);
 
   useEffect(() => {
     setElapsed(0);
@@ -475,19 +488,18 @@ function SpeakScreen({ segments, onClose }: { segments: Segment[]; onClose: () =
 }
 
 /* ---------------- bits ---------------- */
-function Picks({ ids }: { ids: string[] }) {
-  const dishes = ids.map((id) => DEMO_DISHES.find((d) => d.id === id)!).filter(Boolean);
+function Picks({ dishes }: { dishes: DecodedDish[] }) {
   return (
-    <div className="mt-4 rounded-3xl bg-card p-4">
-      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Picked on this page</p>
+    <div className="mt-4 rounded-3xl border border-border bg-card p-4">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Picked on this menu</p>
       {dishes.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">Nothing yet — translations sit right on each dish.</p>
       ) : (
         <motion.ul layout className="mt-3 flex flex-wrap gap-2">
           <AnimatePresence>
             {dishes.map((d) => (
-              <motion.li key={d.id} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring} className="rounded-full bg-accent px-3 py-1.5">
-                <span className="font-jp text-sm font-bold text-accent-foreground">{d.localName}</span>
+              <motion.li key={d.id} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring} className="rounded-full bg-secondary px-3 py-1.5">
+                <span className="font-jp text-sm font-bold">{d.localName}</span>
                 <span className="ml-1.5 text-xs text-muted-foreground">{d.englishName}</span>
               </motion.li>
             ))}
@@ -509,14 +521,6 @@ function Wave({ className = "", live = false }: { className?: string; live?: boo
           transition={live ? { duration: 0.6 + (i % 4) * 0.15, repeat: Infinity, ease: "easeInOut" } : { duration: 0.3 }} />
       ))}
     </div>
-  );
-}
-
-function Tick({ on }: { on: boolean }) {
-  return (
-    <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition ${on ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
-      <AnimatePresence>{on && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={spring}><Check className="h-4 w-4" strokeWidth={3} /></motion.span>}</AnimatePresence>
-    </span>
   );
 }
 

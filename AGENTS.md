@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Theme is fixed to Parisian Bistro via `data-style="paris"` on `<html>`; StyleSwitcher is no longer mounted. Why: user chose this theme.
+- Menus live as data in `src/nomayd/menus.ts` (image, pages, dish pixel boxes, identity, language). Why: adding a menu should need no UI code.
+- Each menu's overlay look comes from an `.ident-<identity>` class in `src/styles.css` read by the `overlay-pill` utility. Why: keeps every menu's own visual identity in tokens.
+- All interaction feedback goes through `feel.*` in `src/nomayd/sound.ts`; the mute toggle silences only Web Audio effects, never haptics or the spoken order. Why: users mute in quiet restaurants but keep tactile feel.
+- Onboarding, journal meta and removed menus persist in localStorage, read in useEffect. Why: avoids hydration mismatch; no accounts yet.

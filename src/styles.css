@@ -210,3 +210,23 @@
   --border: oklch(0.9 0.015 255); --input: oklch(0.9 0.015 255); --ring: oklch(0.55 0.22 262);
   --shadow-soft: 0 20px 50px -20px oklch(0.55 0.22 262 / 0.4);
 }
+
+/* Per-menu visual identity for the translated overlay (keeps each menu's own look) */
+.ident-tokyo { --ov-bg: oklch(0.99 0.005 90 / 0.96); --ov-fg: oklch(0.27 0.08 270); --ov-sel-bg: oklch(0.62 0.17 40); --ov-sel-fg: oklch(0.99 0 0); --ov-font: "Manrope", sans-serif; --ov-weight: 800; --ov-case: none; --ov-style: normal; --ov-radius: 0.35em; }
+.ident-bodega { --ov-bg: oklch(0.99 0.003 90 / 0.97); --ov-fg: oklch(0.22 0.01 250); --ov-sel-bg: oklch(0.58 0.09 215); --ov-sel-fg: oklch(0.99 0 0); --ov-font: "Outfit", Arial, sans-serif; --ov-weight: 600; --ov-case: none; --ov-style: italic; --ov-radius: 0.2em; }
+.ident-tapas { --ov-bg: oklch(0.2 0.005 60 / 0.97); --ov-fg: oklch(0.96 0.02 70); --ov-sel-bg: oklch(0.7 0.16 25); --ov-sel-fg: oklch(0.18 0.01 40); --ov-font: "Outfit", sans-serif; --ov-weight: 800; --ov-case: uppercase; --ov-style: normal; --ov-radius: 0.25em; }
+.ident-sichuan { --ov-bg: oklch(0.8 0.14 70 / 0.97); --ov-fg: oklch(0.28 0.04 50); --ov-sel-bg: oklch(0.55 0.21 28); --ov-sel-fg: oklch(0.97 0.03 85); --ov-font: "Shippori Mincho", serif; --ov-weight: 700; --ov-case: none; --ov-style: normal; --ov-radius: 0.2em; }
+
+@utility overlay-pill {
+  background: var(--ov-bg); color: var(--ov-fg); font-family: var(--ov-font); font-weight: var(--ov-weight);
+  text-transform: var(--ov-case); font-style: var(--ov-style); border-radius: var(--ov-radius);
+  &[aria-pressed="true"] { background: var(--ov-sel-bg); color: var(--ov-sel-fg); }
+}
+
+/* Onboarding folio */
+@utility folio-leather {
+  background: radial-gradient(120% 80% at 30% 20%, oklch(0.36 0.05 40), oklch(0.22 0.035 35));
+}
+@utility folio-paper {
+  background: linear-gradient(100deg, oklch(0.93 0.02 80) 0%, oklch(0.985 0.012 85) 6%, oklch(0.975 0.014 82) 94%, oklch(0.92 0.02 78) 100%);
+}
