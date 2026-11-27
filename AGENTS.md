@@ -35,3 +35,4 @@ use the editor.
 - Each menu's overlay look comes from an `.ident-<identity>` class in `src/styles.css` read by the `overlay-pill` utility. Why: keeps every menu's own visual identity in tokens.
 - All interaction feedback goes through `feel.*` in `src/nomayd/sound.ts`; the mute toggle silences only Web Audio effects, never haptics or the spoken order. Why: users mute in quiet restaurants but keep tactile feel.
 - Onboarding, journal meta and removed menus persist in localStorage, read in useEffect. Why: avoids hydration mismatch; no accounts yet.
+- Menu pages may carry `printed` (the page number printed on the menu); `orientPages` orders pages by it and remaps dishes. A photographed two-page spread is cut into two separate pages stacked vertically in one image (left page first). Why: page turns follow the menu's own numbering and spreads swipe page by page.

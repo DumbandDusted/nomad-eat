@@ -217,6 +217,12 @@
 .ident-tapas { --ov-bg: oklch(0.2 0.005 60 / 0.97); --ov-fg: oklch(0.96 0.02 70); --ov-sel-bg: oklch(0.7 0.16 25); --ov-sel-fg: oklch(0.18 0.01 40); --ov-font: "Outfit", sans-serif; --ov-weight: 800; --ov-case: uppercase; --ov-style: normal; --ov-radius: 0.25em; }
 .ident-sichuan { --ov-bg: oklch(0.8 0.14 70 / 0.97); --ov-fg: oklch(0.28 0.04 50); --ov-sel-bg: oklch(0.55 0.21 28); --ov-sel-fg: oklch(0.97 0.03 85); --ov-font: "Shippori Mincho", serif; --ov-weight: 700; --ov-case: none; --ov-style: normal; --ov-radius: 0.2em; }
 
+.ident-urdu { --ov-bg: oklch(0.52 0.17 255 / 0.97); --ov-fg: oklch(0.99 0 0); --ov-sel-bg: oklch(0.98 0.01 90); --ov-sel-fg: oklch(0.4 0.16 255); --ov-font: "Outfit", sans-serif; --ov-weight: 700; --ov-case: none; --ov-style: normal; --ov-radius: 0.25em; }
+.ident-sohag { --ov-bg: oklch(0.3 0.04 45 / 0.97); --ov-fg: oklch(0.96 0.02 85); --ov-sel-bg: oklch(0.85 0.15 90); --ov-sel-fg: oklch(0.25 0.04 45); --ov-font: "Outfit", sans-serif; --ov-weight: 700; --ov-case: none; --ov-style: normal; --ov-radius: 0.3em; }
+.ident-manakish { --ov-bg: oklch(0.27 0.06 260 / 0.97); --ov-fg: oklch(0.97 0.005 260); --ov-sel-bg: oklch(0.75 0.12 60); --ov-sel-fg: oklch(0.22 0.05 260); --ov-font: "Outfit", sans-serif; --ov-weight: 600; --ov-case: none; --ov-style: normal; --ov-radius: 0.3em; }
+.ident-gulf { --ov-bg: oklch(0.99 0 0 / 0.97); --ov-fg: oklch(0.3 0.02 30); --ov-sel-bg: oklch(0.55 0.2 27); --ov-sel-fg: oklch(0.99 0 0); --ov-font: "Outfit", sans-serif; --ov-weight: 700; --ov-case: none; --ov-style: normal; --ov-radius: 0.2em; }
+.ident-yemeni { --ov-bg: oklch(0.17 0.005 60 / 0.97); --ov-fg: oklch(0.78 0.15 65); --ov-sel-bg: oklch(0.78 0.15 65); --ov-sel-fg: oklch(0.17 0.005 60); --ov-font: "Outfit", sans-serif; --ov-weight: 800; --ov-case: none; --ov-style: normal; --ov-radius: 0.2em; }
+
 @utility overlay-pill {
   background: var(--ov-bg); color: var(--ov-fg); font-family: var(--ov-font); font-weight: var(--ov-weight);
   text-transform: var(--ov-case); font-style: var(--ov-style); border-radius: var(--ov-radius);

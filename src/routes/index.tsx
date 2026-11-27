@@ -319,7 +319,7 @@ function AddedSheet({ dishes, total, onClose, onMore, onDone }: { dishes: Decode
           {dishes.map((d, i) => (
             <motion.li key={d.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.05 }} className="flex items-center gap-3 rounded-2xl bg-muted px-4 py-3">
               <div className="min-w-0 flex-1">
-                <p className="font-jp text-lg font-bold">{d.localName}</p>
+                <p dir="auto" className="font-jp text-lg font-bold">{d.localName}</p>
                 <p className="truncate text-xs text-muted-foreground">{d.englishName}</p>
               </div>
               <Check className="h-4 w-4 shrink-0 text-accent-foreground" />
@@ -391,7 +391,7 @@ function OrderScreen({ items, setQty, onBack, onMore, onSpeak }: { items: { dish
           {items.map(({ dish, qty }) => (
             <motion.li key={dish.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, marginBottom: 0 }} className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-3xl border border-border bg-card p-4">
               <div className="min-w-0">
-                <p className="font-jp text-2xl font-bold leading-tight">{dish.localName}</p>
+                <p dir="auto" className="font-jp text-2xl font-bold leading-tight">{dish.localName}</p>
                 <p className="mt-1 truncate text-xs text-muted-foreground">{dish.romanized === dish.localName ? dish.englishName : `${dish.romanized} · ${dish.englishName}`}</p>
               </div>
               <Stepper qty={qty} onChange={(q) => setQty(dish.id, q)} label={dish.englishName} />
@@ -467,7 +467,7 @@ function SpeakScreen({ segments, lang, onClose }: { segments: Segment[]; lang: L
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6">
-        <p className="font-jp text-[1.7rem] font-bold leading-[1.6]">
+        <p dir="auto" className="font-jp text-[1.7rem] font-bold leading-[1.6]">
           {segments.map((s, i) => (
             <motion.span key={i} animate={{ opacity: i <= active ? 1 : 0.28 }} className={`rounded-lg px-0.5 transition-colors ${i === active ? "bg-accent text-primary-deep" : ""}`}>{s.local}</motion.span>
           ))}
@@ -499,7 +499,7 @@ function Picks({ dishes }: { dishes: DecodedDish[] }) {
           <AnimatePresence>
             {dishes.map((d) => (
               <motion.li key={d.id} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring} className="rounded-full bg-secondary px-3 py-1.5">
-                <span className="font-jp text-sm font-bold">{d.localName}</span>
+                <span dir="auto" className="font-jp text-sm font-bold">{d.localName}</span>
                 <span className="ml-1.5 text-xs text-muted-foreground">{d.englishName}</span>
               </motion.li>
             ))}

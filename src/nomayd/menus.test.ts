@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { MENUS, composeFor } from "./menus";
+import { MENUS, composeFor, orientPages } from "./menus";
 
 const menu = (id: string) => MENUS.find((m) => m.id === id)!;
 
@@ -24,5 +24,17 @@ describe("composeFor", () => {
       expect(d.box.y).toBeGreaterThanOrEqual(pg.y0);
       expect(d.box.y + d.box.h).toBeLessThanOrEqual(pg.y1);
     }
+  });
+});
+
+describe("page orientation", () => {
+  it("orders pages by the printed page number and moves dishes with them", () => {
+    const m = orientPages({ ...menu("urdu"), pages: [...menu("urdu").pages].reverse(), dishes: [{ ...menu("urdu").dishes[0]!, page: 1 }] });
+    expect(m.pages.map((p) => p.printed)).toEqual([1, 2]);
+    expect(m.dishes[0]!.page).toBe(0);
+  });
+  it("speaks an Urdu order with counts", () => {
+    const segs = composeFor("ur", [{ dish: menu("urdu").dishes[0]!, qty: 2 }]);
+    expect(segs[1]!.local).toBe("بٹیر کڑاہی دیسی گھی میں، دو۔");
   });
 });

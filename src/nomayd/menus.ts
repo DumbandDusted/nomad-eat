@@ -2,10 +2,11 @@ import tokyoAsset from "@/assets/demo-menu.png.asset.json";
 import bodegaAsset from "@/assets/bodega-menu.png.asset.json";
 import tapasAsset from "@/assets/tapas-menu.png.asset.json";
 import sichuanAsset from "@/assets/sichuan-menu.png.asset.json";
+import { MORE_MENUS } from "./menus-more";
 import { DEMO_DISHES, PAGES as TOKYO_PAGES, composeOrder, type DecodedDish, type Segment } from "./data";
 
-export type Lang = "ja" | "es" | "zh";
-export type Identity = "tokyo" | "bodega" | "tapas" | "sichuan";
+export type Lang = "ja" | "es" | "zh" | "ar" | "ur";
+export type Identity = "tokyo" | "bodega" | "tapas" | "sichuan" | "urdu" | "sohag" | "manakish" | "gulf" | "yemeni";
 
 export interface MenuDef {
   id: string;
@@ -17,7 +18,8 @@ export interface MenuDef {
   image: string;
   w: number;
   h: number;
-  pages: { label: string; y0: number; y1: number }[];
+  /** `printed` = the page number printed on the menu; pages are ordered by it when present. */
+  pages: { label: string; y0: number; y1: number; printed?: number }[];
   dishes: DecodedDish[];
   identity: Identity;
   /** What the translated overlay shows on each dish. */
@@ -104,17 +106,31 @@ const SICHUAN: DecodedDish[] = [
   zh("huiguo", "回锅肉", "huíguō ròu", "Twice-cooked Pork", "22元", 2, 1710),
 ];
 
-export const MENUS: MenuDef[] = [
+/** Order pages by their printed page number (when the menu shows one), remapping dishes to match. */
+export function orientPages(m: MenuDef): MenuDef {
+  if (!m.pages.some((p) => p.printed != null)) return m;
+  const order = m.pages.map((_, i) => i).sort((a, b) => (m.pages[a]!.printed ?? Infinity) - (m.pages[b]!.printed ?? Infinity));
+  return { ...m, pages: order.map((i) => m.pages[i]!), dishes: m.dishes.map((x) => ({ ...x, page: order.indexOf(x.page) })) };
+}
+
+const BASE_MENUS: MenuDef[] = [
   { id: "tokyo", name: "Karaage Diner", place: "Tokyo", cuisine: "Japanese", lang: "ja", langPair: "日本語 → EN", image: tokyoAsset.url, w: 1080, h: 1650, pages: TOKYO_PAGES, dishes: DEMO_DISHES, identity: "tokyo", overlay: "english", note: "Chicken bowls & set meals" },
   { id: "bodega", name: "La Bodega de Pepe", place: "Sevilla", cuisine: "Spanish", lang: "es", langPair: "ES → EN", image: bodegaAsset.url, w: 379, h: 527, pages: [{ label: "De primero", y0: 0, y1: 175 }, { label: "De segundo", y0: 175, y1: 405 }, { label: "De postre", y0: 405, y1: 527 }], dishes: BODEGA, identity: "bodega", overlay: "english", note: "Three-course set menu" },
   { id: "tapas", name: "5 Tapas", place: "Madrid", cuisine: "Tapas bar", lang: "es", langPair: "EN → ES", image: tapasAsset.url, w: 1024, h: 1448, pages: [{ label: "Pick five tapas", y0: 400, y1: 1250 }], dishes: TAPAS, identity: "tapas", overlay: "local", note: "Printed in English — the overlay shows what to say" },
   { id: "sichuan", name: "Wushan Grill", place: "Chengdu", cuisine: "Sichuan", lang: "zh", langPair: "中文 → EN", image: sichuanAsset.url, w: 1288, h: 1920, pages: [{ label: "特色 · Specials", y0: 0, y1: 980 }, { label: "凉菜 · 热菜 · Cold & hot", y0: 980, y1: 1920 }], dishes: SICHUAN, identity: "sichuan", overlay: "english", note: "Grilled fish, cold & hot dishes" },
+  ...MORE_MENUS,
 ];
 
-export const VOICE: Record<Lang, string> = { ja: "ja-JP", es: "es-ES", zh: "zh-CN" };
+export const MENUS: MenuDef[] = BASE_MENUS.map(orientPages);
+
+export const VOICE: Record<Lang, string> = { ja: "ja-JP", es: "es-ES", zh: "zh-CN", ar: "ar-SA", ur: "ur-PK" };
 
 const ES_NUM = ["", "Una", "Dos", "Tres", "Cuatro", "Cinco"];
 const ZH_NUM = ["", "一份", "两份", "三份", "四份", "五份"];
+const AR_NUM = ["", "واحد", "اتنين", "تلاتة", "أربعة", "خمسة"];
+const AR_NUM_R = ["", "wāḥid", "itnēn", "talāta", "arbaʿa", "khamsa"];
+const UR_NUM = ["", "ایک", "دو", "تین", "چار", "پانچ"];
+const UR_NUM_R = ["", "ek", "do", "teen", "chaar", "paanch"];
 const ZH_NUM_R = ["", "yí fèn", "liǎng fèn", "sān fèn", "sì fèn", "wǔ fèn"];
 
 /** Polite spoken order in the menu's language, one segment per dish. */
@@ -132,6 +148,17 @@ export function composeFor(lang: Lang, items: { dish: DecodedDish; qty: number }
       { local: "Eso es todo, gracias.", romanized: "Eso es todo, gracias.", english: "That's all, thank you." },
     ];
   }
+  if (lang === "ar" || lang === "ur") {
+    const N = lang === "ar" ? AR_NUM : UR_NUM, NR = lang === "ar" ? AR_NUM_R : UR_NUM_R;
+    const body = items.map(({ dish, qty }, i) => {
+      const end = i === items.length - 1 ? (lang === "ar" ? "." : "۔") : "،";
+      const q = Math.min(qty, 5);
+      return { local: `${dish.localName}، ${N[q]}${end}`, romanized: `${dish.romanized}, ${NR[q]}${end === "،" ? "," : "."}`, english: `${qty} × ${dish.englishName}` };
+    });
+    return lang === "ar"
+      ? [{ local: "لو سمحت، عايزين نطلب.", romanized: "Law samaḥt, ʿayzīn noṭlob.", english: "Excuse me, we'd like to order." }, ...body, { local: "بس كده، شكراً.", romanized: "Bass keda, shukran.", english: "That's all, thank you." }]
+      : [{ local: "معاف کیجیے، ہم آرڈر دینا چاہتے ہیں۔", romanized: "Maaf kijiye, hum order dena chahte hain.", english: "Excuse me, we'd like to order." }, ...body, { local: "بس اتنا ہی، شکریہ۔", romanized: "Bas itna hi, shukriya.", english: "That's all, thank you." }];
+  }
   const body = items.map(({ dish, qty }, i) => {
     const last = i === items.length - 1;
     const q = Math.min(qty, 5);
@@ -147,8 +174,9 @@ export function composeFor(lang: Lang, items: { dish: DecodedDish; qty: number }
 export function priceRange(m: MenuDef): string {
   const nums = m.dishes.map((x) => parseFloat(x.priceText.replace(/[^0-9.]/g, ""))).filter((n) => n > 0 && !m.dishes[0]!.priceText.startsWith("5 for"));
   if (m.id === "tapas") return "$15 pp";
+  if (m.id === "yemeni") return "ask";
   if (!nums.length) return "—";
   const sym = m.dishes[0]!.priceText.includes("€") ? "€" : m.dishes[0]!.priceText.includes("¥") ? "¥" : "";
-  const suf = m.lang === "zh" ? "元" : "";
+  const suf = m.lang === "zh" ? "元" : m.lang === "ur" ? " Rs" : m.id === "sohag" ? " EGP" : "";
   return `${sym}${Math.min(...nums)}–${sym}${Math.max(...nums)}${suf}`;
 }
