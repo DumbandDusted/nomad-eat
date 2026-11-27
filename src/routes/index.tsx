@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AnimatePresence, motion, type MotionStyle } from "framer-motion";
-import { AlertTriangle, ArrowLeft, BookOpen, Check, Flame, Layers, LayoutList, Maximize2, Mic, Minus, Plus, Volume2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BookOpen, Check, Flame, Layers, LayoutList, Maximize2, Mic, Minus, Plus, RotateCcw, Square, Volume2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cartKey, haptic, resolveKey, type DecodedDish, type Segment } from "@/nomayd/data";
 import { profileVars, sampleProfile, type VisualProfile } from "@/nomayd/visual";
@@ -13,6 +13,7 @@ import { feel } from "@/nomayd/sound";
 import { MuteToggle } from "@/nomayd/MuteToggle";
 import { Onboarding } from "@/nomayd/Onboarding";
 import { Journal, type MenuMeta } from "@/nomayd/Journal";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -673,9 +674,13 @@ function SpeakScreen({ items, lang, onClose, onListen, onShow }: { items: Item[]
   const allergyKey = st.allergyPrompt ? st.allergens.join(",") : "";
   const segments = useMemo(() => orderSegments(lang, items, st.orderStyle, allergyKey ? allergySegment(lang, allergyKey.split(",")) : null), [lang, items, st.orderStyle, allergyKey]);
   const [active, setActive] = useState(-1);
+  const [stopped, setStopped] = useState(false);
+  const [run, setRun] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
   const playing = active >= 0 && active < segments.length;
 
   useEffect(() => {
+    if (stopped) return;
     let cancelled = false;
     const { rate, voice: voiceId, speakAloud, cues } = getSettings();
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
@@ -683,32 +688,55 @@ function SpeakScreen({ items, lang, onClose, onListen, onShow }: { items: Item[]
     const say = (i: number) => {
       if (cancelled) return;
       if (i >= segments.length) { setActive(segments.length); if (cues) feel.done(); return; }
+      const segment = segments[i];
+      if (!segment) return;
       setActive(i);
       haptic(8);
       const next = () => window.setTimeout(() => say(i + 1), 180);
       if (synth && speakAloud) {
-        const u = new SpeechSynthesisUtterance(segments[i]!.local);
+        const u = new SpeechSynthesisUtterance(segment.local);
         u.lang = VOICE[lang]; u.rate = rate;
         const v = pickVoice(); if (v) u.voice = v;
         let done = false;
         const fin = () => { if (!done) { done = true; next(); } };
         // No voice for this language: keep the line on screen long enough to read, then move on.
-        u.onend = fin; u.onerror = () => window.setTimeout(fin, 900 + segments[i]!.local.length * 120);
+        u.onend = fin; u.onerror = () => window.setTimeout(fin, 900 + segment.local.length * 120);
         // Safety net if the phone has no voice for this language and never fires onend.
-        window.setTimeout(fin, 2500 + segments[i]!.local.length * 260);
+        window.setTimeout(fin, 2500 + segment.local.length * 260);
         synth.speak(u);
       } else {
-        window.setTimeout(next, 900 + segments[i]!.local.length * 120);
+        window.setTimeout(next, 900 + segment.local.length * 120);
       }
     };
     synth?.cancel();
     if (cues) haptic([20, 30, 20]);
     const t = window.setTimeout(() => say(0), 300);
     return () => { cancelled = true; window.clearTimeout(t); synth?.cancel(); };
-  }, [segments, lang]);
+  }, [segments, lang, stopped, run]);
+
+  useEffect(() => {
+    if (!playing || stopped) return;
+    const timer = window.setInterval(() => setElapsed((n) => n + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [playing, stopped]);
+
+  const togglePlayback = () => {
+    feel.tap();
+    if (!stopped && active < segments.length) {
+      setStopped(true);
+      setActive(segments.length);
+      window.speechSynthesis?.cancel();
+    } else {
+      setElapsed(0);
+      setActive(-1);
+      setStopped(false);
+      setRun((n) => n + 1);
+    }
+  };
 
   if (!segments.length) return null;
-  const cur = segments[Math.min(Math.max(active, 0), segments.length - 1)]!;
+  const cur = segments[Math.min(Math.max(active, 0), segments.length - 1)];
+  if (!cur) return null;
   const fullLocal = segments.map((x) => x.local).join(" ");
   const fullRoman = segments.map((x) => x.romanized).join(" ");
 
@@ -722,7 +750,7 @@ function SpeakScreen({ items, lang, onClose, onListen, onShow }: { items: Item[]
           </div>
 <span className="w-10" />
         </div>
-        <p className="mt-6 text-sm opacity-80">{playing ? (st.speakAloud ? "Speaking to your waiter" : "Show this to your waiter") : "Finished — show this screen if needed"}</p>
+        <p className="mt-6 text-sm opacity-80">{stopped ? "Stopped — show this screen if needed" : playing ? (st.speakAloud ? "Speaking to your waiter" : "Show this to your waiter") : "Finished — show this screen if needed"}</p>
         {st.english && <p className="mt-1 text-[15px] font-semibold">{cur.english}</p>}
         <Wave className="mt-6 h-20" live={playing && st.speakAloud} />
       </div>
@@ -749,10 +777,14 @@ function SpeakScreen({ items, lang, onClose, onListen, onShow }: { items: Item[]
         </AnimatePresence>
       </div>
 
-      <div className="shrink-0 bg-background px-6 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-3">
-        <button onClick={() => { feel.tap(); onShow(fullLocal, fullRoman === fullLocal ? "" : fullRoman); }} className="flex h-14 w-full items-center justify-center gap-2.5 rounded-full bg-primary font-semibold text-primary-foreground shadow-soft transition active:scale-[0.98]">
-          <Maximize2 className="h-5 w-5" />Show to waiter
-        </button>
+      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)] items-center gap-3 bg-background px-6 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-3">
+        <span role="timer" aria-label="Playback time" className="text-center text-sm tabular-nums text-muted-foreground">{String(Math.floor(elapsed / 60)).padStart(2, "0")}:{String(elapsed % 60).padStart(2, "0")}</span>
+        <Button onClick={togglePlayback} aria-label={!stopped && active < segments.length ? "Stop" : "Say again"} title={!stopped && active < segments.length ? "Stop speaking" : "Play order again"} size="icon" className="h-16 w-16 justify-self-center rounded-full shadow-soft ring-1 ring-primary/25 ring-offset-4 ring-offset-background transition active:scale-95 [&_svg]:size-6">
+          {!stopped && active < segments.length ? <Square className="fill-current" /> : <RotateCcw />}
+        </Button>
+        <Button variant="ghost" aria-label="Show to waiter" onClick={() => { feel.tap(); onShow(fullLocal, fullRoman === fullLocal ? "" : fullRoman); }} className="h-16 w-full min-w-0 flex-col gap-1 whitespace-normal rounded-xl px-1 text-xs leading-tight text-muted-foreground">
+          <Maximize2 /> <span>Show to<br />waiter</span>
+        </Button>
       </div>
     </div>
   );
