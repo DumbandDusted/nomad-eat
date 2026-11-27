@@ -26,6 +26,8 @@ export interface Settings {
   fontScale: number;
   contrast: boolean;
   autoMatch: boolean;
+  /** Add "I'm allergic to …" to every order, spoken and shown. */
+  allergyPrompt: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -33,7 +35,7 @@ export const DEFAULTS: Settings = {
   orderStyle: "polite", speakAloud: true, rate: 0.9, voice: "", listenReply: true, micTimeout: 8, cues: true,
   cloud: true, showSource: true, wifiOnly: true, model: "Downloadable", packs: [],
   allergens: [], diet: [], spice: 2, saveMenus: true,
-  theme: "system", fontScale: 1, contrast: false, autoMatch: true,
+  theme: "light", fontScale: 1, contrast: false, autoMatch: true, allergyPrompt: true,
 };
 
 const KEY = "nomayd-settings";
@@ -72,12 +74,13 @@ export function useOnline(): boolean {
   );
 }
 
+export const TEXT_SIZES: [number, string][] = [[0.9, "Compact"], [1, "Standard"], [1.15, "Large"], [1.3, "Extra large"]];
 export const ALLERGENS = ["peanuts", "tree nuts", "shellfish", "fish", "dairy", "egg", "gluten", "soy", "sesame"];
 export const DIETS = ["vegetarian", "vegan", "halal", "kosher", "pescatarian"];
 export const LANGS: [string, string, string][] = [
   ["ja", "🇯🇵", "Japanese"], ["ko", "🇰🇷", "Korean"], ["zh-CN", "🇨🇳", "Chinese (Simplified)"], ["zh-TW", "🇹🇼", "Chinese (Traditional)"],
   ["th", "🇹🇭", "Thai"], ["vi", "🇻🇳", "Vietnamese"], ["id", "🇮🇩", "Indonesian"], ["ms", "🇲🇾", "Malay"], ["hi", "🇮🇳", "Hindi"],
-  ["ur", "🇵🇰", "Urdu"], ["ar", "🇸🇦", "Arabic"], ["he", "🇮🇱", "Hebrew"], ["tr", "🇹🇷", "Turkish"], ["fr", "🇫🇷", "French"],
+  ["ur", "🇵🇰", "Urdu"], ["ar", "🇸🇦", "Arabic"], ["tr", "🇹🇷", "Turkish"], ["fr", "🇫🇷", "French"],
   ["de", "🇩🇪", "German"], ["es", "🇪🇸", "Spanish"], ["pt", "🇵🇹", "Portuguese"], ["it", "🇮🇹", "Italian"], ["nl", "🇳🇱", "Dutch"],
   ["sv", "🇸🇪", "Swedish"], ["no", "🇳🇴", "Norwegian"], ["da", "🇩🇰", "Danish"], ["fi", "🇫🇮", "Finnish"], ["pl", "🇵🇱", "Polish"],
   ["cs", "🇨🇿", "Czech"], ["hu", "🇭🇺", "Hungarian"], ["ro", "🇷🇴", "Romanian"], ["el", "🇬🇷", "Greek"], ["ru", "🇷🇺", "Russian"], ["uk", "🇺🇦", "Ukrainian"],

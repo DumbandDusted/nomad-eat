@@ -8,6 +8,8 @@ import { DEMO_DISHES, PAGES as TOKYO_PAGES, composeOrder, type DecodedDish, type
 export type Lang = "ja" | "es" | "zh" | "ar" | "ur";
 export type Identity = "tokyo" | "bodega" | "tapas" | "sichuan" | "urdu" | "sohag" | "manakish" | "gulf" | "yemeni";
 
+export interface MenuHeading { page: number; local: string; english: string; box: { x: number; y: number; w: number; h: number } }
+
 export interface MenuDef {
   id: string;
   name: string;
@@ -25,6 +27,8 @@ export interface MenuDef {
   /** What the translated overlay shows on each dish. */
   overlay: "english" | "local";
   note: string;
+  /** Printed section titles: translated in place, never selectable or ordered. */
+  headings?: MenuHeading[];
   /** Exact look the decoder sampled for the whole menu; per-dish `visual` wins. */
   visual?: import("./visual").VisualProfile;
 }
@@ -163,7 +167,8 @@ const EXTRAS: Record<string, Record<string, Extra>> = {
 
 function enrich(m: MenuDef): MenuDef {
   const ex = EXTRAS[m.id];
-  if (m.id === "gulf") return { ...m, dishes: m.dishes.map((x, i) => (i % 3 === 1 ? { ...x, confidence: 0.55 } : x)) };
+  // Gulf print is brown ink on saturated yellow; sampling there catches the red rules, so pin the look.
+  if (m.id === "gulf") return { ...m, dishes: m.dishes.map((x) => ({ ...x, ...(x.id === "lemonmint" ? { confidence: 0.6 } : {}), visual: { bg: "rgb(247 197 42)", fg: "rgb(74 40 22)", feather: true } })) };
   return ex ? { ...m, dishes: m.dishes.map((x) => ({ ...x, ...ex[x.id] })) } : m;
 }
 

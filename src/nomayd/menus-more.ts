@@ -55,19 +55,23 @@ const MANAKISH: DecodedDish[] = [
 ];
 
 // Gulf family kitchen — 347x450, small dense print
-const gc = (id: string, ar: string, ro: string, en: string, p: number, y: number) => d(id, 0, ar, ro, en, `${p}`, 262, y, 76, 11);
-const gd = (id: string, ar: string, ro: string, en: string, p: number, y: number) => d(id, 0, ar, ro, en, `${p}`, 100, y, 84, 11);
+const gc = (id: string, ar: string, ro: string, en: string, p: number, y: number) => d(id, 0, ar, ro, en, `${p}`, 262, y, 66, 10);
+const gd = (id: string, ar: string, ro: string, en: string, p: number, x: number, y: number, w: number) => d(id, 0, ar, ro, en, `${p}`, x, y, w, 10);
 const GULF: DecodedDish[] = [
-  gd("orange", "برتقال طازج", "burtuqāl ṭāzaj", "Fresh Orange Juice", 14, 3),
-  gd("cocktail", "عصير كوكتيل طازج", "ʿaṣīr koktēl ṭāzaj", "Fresh Cocktail Juice", 15, 15),
-  gd("pineapple", "عصير الأناناس", "ʿaṣīr al-ananās", "Pineapple Juice", 10, 28),
-  gd("soda", "مشروبات غازية", "mashrūbāt ghāziya", "Soft Drinks", 5, 40),
-  gc("curry-shrimp", "كاري الربيان", "kāri ar-rubyān", "Shrimp Curry", 39, 71),
-  gc("curry-chicken", "كاري الدجاج", "kāri ad-dajāj", "Chicken Curry", 39, 83),
-  gc("curry-meat", "كاري اللحم", "kāri al-laḥam", "Meat Curry", 29, 96),
-  gc("curry-chicken-r", "كاري الدجاج بالروبة", "kāri ad-dajāj bir-rūba", "Chicken Curry with Yogurt", 39, 108),
-  gc("curry-shrimp-r", "كاري الربيان بالروبة", "kāri ar-rubyān bir-rūba", "Shrimp Curry with Yogurt", 44, 121),
-  gc("curry-veg", "كاري الخضار المشكلة", "kāri al-khuḍār al-mushakkala", "Mixed Vegetable Curry", 29, 133),
+  gd("orange", "برتقال طازج", "burtuqāl ṭāzaj", "Fresh Orange Juice", 14, 112, 14, 48),
+  gd("cocktail", "عصير كوكتيل طازج", "ʿaṣīr koktēl ṭāzaj", "Fresh Cocktail Juice", 14, 108, 25, 52),
+  gd("mango", "مانجو بالروب / شيك", "mango bir-rūb / shēk", "Mango with Yogurt / Shake", 12, 110, 36, 50),
+  gd("laban", "روب حلو أو مالح", "rūb ḥelu aw māleḥ", "Sweet or Salty Laban", 8, 110, 47, 50),
+  gd("lemonmint", "ليمون بالنعناع الطبيعي", "lēmūn bin-naʿnāʿ", "Fresh Lemon & Mint", 10, 40, 14, 46),
+  gd("pineapple", "عصير الأناناس", "ʿaṣīr al-ananās", "Pineapple Juice", 15, 50, 25, 36),
+  gd("soda", "مشروبات غازية", "mashrūbāt ghāziya", "Soft Drinks", 3, 44, 36, 42),
+  gd("water", "ماء", "māʾ", "Water", 2, 66, 47, 20),
+  gc("curry-shrimp", "كاري الربيان", "kāri ar-rubyān", "Shrimp Curry", 39, 70),
+  gc("curry-chicken", "كاري الدجاج", "kāri ad-dajāj", "Chicken Curry", 24, 80),
+  gc("curry-meat", "كاري اللحم", "kāri al-laḥam", "Meat Curry", 34, 91),
+  gc("curry-chicken-r", "كاري الدجاج بالروبة", "kāri ad-dajāj bir-rūba", "Chicken Curry with Yogurt", 29, 102),
+  gc("curry-shrimp-r", "كاري الربيان بالروبة", "kāri ar-rubyān bir-rūba", "Shrimp Curry with Yogurt", 44, 113),
+  gc("curry-veg", "كاري الخضار المشكلة", "kāri al-khuḍār al-mushakkala", "Mixed Vegetable Curry", 21, 125),
 ];
 
 // Yemeni breakfast — 1000x1196, printed in English; overlay shows the Arabic to say
@@ -143,6 +147,6 @@ export const MORE_MENUS: MenuDef[] = [
   { id: "urdu", name: "Desi Ghee Karahi House", place: "Lahore", cuisine: "Pakistani", lang: "ur", langPair: "اردو → EN", image: urduAsset.url, w: 815, h: 2360, pages: [{ label: "Special · Breakfast · Drinks", y0: 0, y1: 1180, printed: 1 }, { label: "Chicken · BBQ · Mutton · Beef", y0: 1180, y1: 2360, printed: 2 }], dishes: URDU, identity: "urdu", overlay: "english", note: "Spiral two-page spread — left page, then right" },
   { id: "sohag", name: "Abnaa Sohag", place: "Cairo", cuisine: "Egyptian", lang: "ar", langPair: "عربي → EN", image: sohagAsset.url, w: 375, h: 533, pages: [{ label: "Pizza & feteer", y0: 150, y1: 450 }], dishes: SOHAG, identity: "sohag", overlay: "english", note: "Italian pizza & Egyptian feteer" },
   { id: "manakish", name: "Manakish Bakery", place: "Damascus", cuisine: "Levantine", lang: "ar", langPair: "عربي → EN", image: manakishAsset.url, w: 640, h: 960, pages: [{ label: "Pastries, mains & sweets", y0: 330, y1: 730 }], dishes: MANAKISH, identity: "manakish", overlay: "english", note: "Calzones, pastries & sweets" },
-  { id: "gulf", name: "Family Kitchen", place: "Manama", cuisine: "Gulf", lang: "ar", langPair: "عربي → EN", image: gulfAsset.url, w: 347, h: 450, pages: [{ label: "Drinks & curries", y0: 0, y1: 150 }], dishes: GULF, identity: "gulf", overlay: "english", note: "Juices & curries — tiny print, zoomed" },
+  { id: "gulf", name: "Family Kitchen", place: "Manama", cuisine: "Gulf", lang: "ar", langPair: "عربي → EN", image: gulfAsset.url, w: 347, h: 450, pages: [{ label: "Drinks & curries", y0: 0, y1: 150 }], dishes: GULF, headings: [{ page: 0, local: "المشروبات", english: "Drinks", box: { x: 120, y: 1, w: 40, h: 9 } }, { page: 0, local: "الصالونات (كاري)", english: "Curries", box: { x: 286, y: 53, w: 42, h: 9 } }], identity: "gulf", overlay: "english", note: "Juices & curries — tiny print, zoomed" },
   { id: "yemeni", name: "Yemeni Breakfast", place: "Sana'a", cuisine: "Yemeni", lang: "ar", langPair: "EN → عربي", image: yemeniAsset.url, w: 1000, h: 1196, pages: [{ label: "Breakfast · sizzling plates", y0: 40, y1: 640 }, { label: "Breakfast · breads & beans", y0: 640, y1: 1196 }], dishes: YEMENI, identity: "yemeni", overlay: "local", note: "Printed in English — the overlay shows what to say" },
 ];

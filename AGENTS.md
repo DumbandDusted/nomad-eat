@@ -40,3 +40,6 @@ use the editor.
 - Dishes with several printed options use `variants`; cart and selection keys are `dishId|variantId` resolved by `resolveKey`. Why: one menu line, several prices.
 - User settings live in `src/nomayd/settings.ts` (localStorage + useSyncExternalStore). Why: hydration-safe, mirrors Android DataStore.
 - The speak screen gets its items passed directly and memoises its segments. Why: hold-to-speak must not wait on cart state, and re-renders must not restart speech.
+- Menu section titles live in `MenuDef.headings`; they render translated but are never selectable or ordered. Why: headings help reading, not ordering.
+- Order totals and the allergy phrase come from `src/nomayd/order.ts` (`orderTotal`, `allergySegment`). Why: one place for price maths and safety wording.
+- Default theme is light; dark only when chosen. Why: OS dark mode made the bistro look unexpected.

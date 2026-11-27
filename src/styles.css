@@ -171,27 +171,27 @@
 [data-style="paris"] {
   --style-display: "Cormorant Garamond", serif; --style-sans: "Outfit";
   --radius: 1rem;
-  --background: oklch(0.975 0.01 85); --foreground: oklch(0.24 0.025 160);
-  --card: oklch(0.995 0.005 85); --card-foreground: oklch(0.24 0.025 160);
-  --popover: oklch(0.995 0.005 85); --popover-foreground: oklch(0.24 0.025 160);
-  --primary: oklch(0.27 0.03 160); --primary-deep: oklch(0.2 0.025 160); --primary-foreground: oklch(0.95 0.03 85);
-  --secondary: oklch(0.93 0.02 80); --secondary-foreground: oklch(0.3 0.02 160);
+  --background: oklch(0.978 0.008 80); --foreground: oklch(0.24 0.025 45);
+  --card: oklch(0.995 0.005 85); --card-foreground: oklch(0.24 0.025 45);
+  --popover: oklch(0.995 0.005 85); --popover-foreground: oklch(0.24 0.025 45);
+  --primary: oklch(0.27 0.03 45); --primary-deep: oklch(0.2 0.025 45); --primary-foreground: oklch(0.95 0.03 85);
+  --secondary: oklch(0.93 0.02 80); --secondary-foreground: oklch(0.3 0.02 45);
   --muted: oklch(0.94 0.012 80); --muted-foreground: oklch(0.5 0.015 60);
-  --accent: oklch(0.76 0.07 75); --accent-foreground: oklch(0.22 0.02 160);
-  --jade: oklch(0.72 0.08 75); --menu-ink: oklch(0.24 0.025 160);
+  --accent: oklch(0.76 0.07 75); --accent-foreground: oklch(0.22 0.02 45);
+  --jade: oklch(0.72 0.08 75); --menu-ink: oklch(0.24 0.025 45);
   --border: oklch(0.88 0.02 80); --input: oklch(0.88 0.02 80); --ring: oklch(0.76 0.07 75);
-  --shadow-soft: 0 20px 40px -22px oklch(0.27 0.03 160 / 0.5);
+  --shadow-soft: 0 20px 40px -22px oklch(0.27 0.03 45 / 0.5);
 }
-/* Paris after dark: candle-lit bistro, same brass and green family. */
+/* Paris after dark: candle-lit bistro, espresso wood and brass. */
 [data-style="paris"].dark {
-  --background: oklch(0.19 0.015 160); --foreground: oklch(0.93 0.025 85);
-  --card: oklch(0.24 0.018 160); --card-foreground: oklch(0.93 0.025 85);
-  --popover: oklch(0.24 0.018 160); --popover-foreground: oklch(0.93 0.025 85);
-  --primary: oklch(0.8 0.08 80); --primary-deep: oklch(0.7 0.08 75); --primary-foreground: oklch(0.2 0.02 160);
-  --secondary: oklch(0.29 0.02 160); --secondary-foreground: oklch(0.9 0.02 85);
-  --muted: oklch(0.27 0.015 160); --muted-foreground: oklch(0.72 0.02 85);
+  --background: oklch(0.19 0.015 45); --foreground: oklch(0.93 0.025 85);
+  --card: oklch(0.24 0.018 45); --card-foreground: oklch(0.93 0.025 85);
+  --popover: oklch(0.24 0.018 45); --popover-foreground: oklch(0.93 0.025 85);
+  --primary: oklch(0.8 0.08 80); --primary-deep: oklch(0.7 0.08 75); --primary-foreground: oklch(0.2 0.02 45);
+  --secondary: oklch(0.29 0.02 45); --secondary-foreground: oklch(0.9 0.02 85);
+  --muted: oklch(0.27 0.015 45); --muted-foreground: oklch(0.72 0.02 85);
   --accent: oklch(0.62 0.07 75); --accent-foreground: oklch(0.85 0.06 80);
-  --border: oklch(0.33 0.02 160); --input: oklch(0.33 0.02 160);
+  --border: oklch(0.33 0.02 45); --input: oklch(0.33 0.02 45);
   --shadow-soft: 0 20px 40px -22px oklch(0 0 0 / 0.7);
 }
 [data-style="paris"].hc { --muted-foreground: var(--foreground); --border: var(--foreground); }

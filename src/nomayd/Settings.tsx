@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, BookOpen, Camera, ChevronRight, Cloud, Download, FileJson, Flame, Globe, HardDrive, Mic, Moon, Plane, ShieldAlert, Trash2, Type, Volume2, Wifi } from "lucide-react";
 import { useEffect, useState } from "react";
 import { haptic } from "./data";
-import { ALLERGENS, DIETS, LANGS, setSettings, useSettings, type Settings as S } from "./settings";
+import { ALLERGENS, DIETS, LANGS, TEXT_SIZES, setSettings, useSettings, type Settings as S } from "./settings";
 import { feel } from "./sound";
 
 export function SettingsScreen({ onBack, onReplay, onClearHistory }: { onBack: () => void; onReplay: () => void; onClearHistory: () => void }) {
@@ -92,6 +92,7 @@ export function SettingsScreen({ onBack, onReplay, onClearHistory }: { onBack: (
             <p className="text-xs text-muted-foreground">Dishes that contain them get a warning</p>
             <div className="mt-2 flex flex-wrap gap-1.5">{ALLERGENS.map((a) => <Chip key={a} on={s.allergens.includes(a)} onClick={() => set({ allergens: s.allergens.includes(a) ? s.allergens.filter((x) => x !== a) : [...s.allergens, a] })}>{a}</Chip>)}</div>
           </div>
+          <Toggle icon={ShieldAlert} title="Tell the waiter my allergies" sub={s.allergens.length ? "Added to every order in the local language, spoken and shown" : "Pick your allergens above first"} on={s.allergyPrompt} set={(v) => set({ allergyPrompt: v })} />
           <div className="py-3">
             <p className="text-sm font-semibold">Dietary preference</p>
             <div className="mt-2 flex flex-wrap gap-1.5">{DIETS.map((a) => <Chip key={a} on={s.diet.includes(a)} onClick={() => set({ diet: s.diet.includes(a) ? s.diet.filter((x) => x !== a) : [...s.diet, a] })}>{a}</Chip>)}</div>
@@ -121,9 +122,15 @@ export function SettingsScreen({ onBack, onReplay, onClearHistory }: { onBack: (
           <Row icon={Moon} title="Theme" sub="Parisian Bistro">
             <Seg value={s.theme} opts={[["system", "Auto"], ["light", "Light"], ["dark", "Dark"]]} set={(v) => set({ theme: v })} />
           </Row>
-          <Row icon={Type} title="Text size" sub={`${Math.round(s.fontScale * 100)}%`}>
-            <input aria-label="Text size" type="range" min={0.9} max={1.3} step={0.05} value={s.fontScale} onChange={(e) => setSettings({ fontScale: Number(e.target.value) })} className="w-28 accent-primary" />
-          </Row>
+          <div className="py-3">
+            <p className="flex items-center gap-2 text-sm font-semibold"><Type className="h-4 w-4" />Text size</p>
+            <div role="group" aria-label="Text size" className="mt-2 grid grid-cols-4 gap-1 rounded-2xl bg-secondary p-1">
+              {TEXT_SIZES.map(([v, n]) => (
+                <button key={n} aria-pressed={s.fontScale === v} onClick={() => set({ fontScale: v })} className={`rounded-xl px-1 py-2 text-xs font-semibold transition ${s.fontScale === v ? "bg-card shadow-sm" : "text-muted-foreground"}`}>{n}</button>
+              ))}
+            </div>
+            <p className="mt-2 rounded-2xl bg-muted px-3 py-2 font-display text-lg">Café de Flore · Croissant &amp; Espresso</p>
+          </div>
           <Toggle title="High contrast" sub="Stronger ink and borders" on={s.contrast} set={(v) => set({ contrast: v })} />
           <Action icon={BookOpen} title="Replay the tour" sub="See the folio onboarding again" onClick={onReplay} />
         </Section>

@@ -7,6 +7,7 @@ import { profileVars, sampleProfile, type VisualProfile } from "@/nomayd/visual"
 import { getSettings, setSettings, useSettings, type Settings } from "@/nomayd/settings";
 import { ListenScreen, NetBadge, Phrasebook, ScanScreen, ShowToWaiter } from "@/nomayd/Extras";
 import { SettingsScreen } from "@/nomayd/Settings";
+import { orderTotal, allergySegment } from "@/nomayd/order";
 import { MENUS, VOICE, composeFor, type Lang, type MenuDef } from "@/nomayd/menus";
 import { feel } from "@/nomayd/sound";
 import { MuteToggle } from "@/nomayd/MuteToggle";
@@ -74,6 +75,7 @@ function App() {
   const byId = useMemo(() => Object.fromEntries(menu.dishes.map((d) => [d.id, d])), [menu]);
   const cartItems: Item[] = Object.entries(cart).flatMap(([k, qty]) => { const dish = qty > 0 ? resolveKey(byId, k) : undefined; return dish ? [{ dish, qty }] : []; });
   const cartCount = cartItems.reduce((a, b) => a + b.qty, 0);
+  const cartTotal = orderTotal(cartItems);
   const setCart = (f: (c: Cart) => Cart) => setCarts((all) => ({ ...all, [menu.id]: f(all[menu.id] ?? {}) }));
   const setQty = (id: string, q: number) => { setCart((c) => ({ ...c, [id]: Math.max(0, q) })); };
 
@@ -135,6 +137,7 @@ function App() {
               setPage={(n) => { feel.page(); setPage(n); }}
               selected={selected}
               cartCount={cartCount}
+              cartTotal={cartTotal}
               toggle={toggleDish}
               onBack={() => setScreen("home")}
               onTap={onFabTap}
@@ -144,7 +147,7 @@ function App() {
         )}
         {screen === "order" && (
           <Slide key="order">
-            <OrderScreen items={cartItems} setQty={setQty} onBack={() => setScreen("menu")} onMore={() => { feel.tap(); setPicker(true); }} onSpeak={() => { feel.done(); speakNow(cartItems); }} onPhrases={() => { feel.tap(); go("phrases"); }} />
+            <OrderScreen items={cartItems} lang={menu.lang} setQty={setQty} onBack={() => setScreen("menu")} onMore={() => { feel.tap(); setPicker(true); }} onSpeak={() => { feel.done(); speakNow(cartItems); }} onPhrases={() => { feel.tap(); go("phrases"); }} />
           </Slide>
         )}
         {screen === "speak" && (
@@ -161,6 +164,7 @@ function App() {
       <AddedSheet
         dishes={sheet}
         total={cartCount}
+        price={cartTotal}
         onClose={() => setSheet(null)}
         onMore={() => { setSheet(null); feel.tap(); setPicker(true); }}
         onDone={() => { setSheet(null); feel.done(); setScreen("order"); }}
@@ -184,7 +188,7 @@ function Slide({ children }: { children: React.ReactNode }) {
 /* ---------------- Menu ---------------- */
 const isOn = (selected: string[], id: string) => selected.some((k) => k === id || k.startsWith(`${id}|`));
 
-function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => void; selected: string[]; cartCount: number; toggle: (d: DecodedDish) => void; onBack: () => void; onTap: () => void; onHold: () => void }) {
+function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => void; selected: string[]; cartCount: number; cartTotal: string | null; toggle: (d: DecodedDish) => void; onBack: () => void; onTap: () => void; onHold: () => void }) {
   const [after, setAfter] = useState(true);
   const [view, setView] = useState<"overlay" | "list">("overlay");
   const settings = useSettings();
@@ -251,6 +255,13 @@ function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => vo
             >
               <img ref={img} src={menu.image} crossOrigin="anonymous" onLoad={sample} alt={`${menu.name} menu, ${pg.label}`} className="pointer-events-none absolute left-0 w-full max-w-none select-none" style={{ top: `${(-pg.y0 / cropH) * 100}%` }} draggable={false} />
               <AnimatePresence>
+                {after && (menu.headings ?? []).filter((h) => h.page === p.page).map((h) => (
+                  <motion.span key={h.english} aria-label={`Section: ${h.english}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                    className="overlay-pill pointer-events-none absolute flex items-center whitespace-nowrap px-[0.2em] leading-none tracking-wide"
+                    style={{ ...profileVars(dishes[0]?.visual ?? menu.visual), left: `${(h.box.x / menu.w) * 100}%`, top: `${((h.box.y - pg.y0) / cropH) * 100}%`, minWidth: `${(h.box.w / menu.w) * 100}%`, height: `${(h.box.h / cropH) * 100}%`, fontSize: `${((h.box.h * 0.8) / menu.w) * 100}cqw`, fontStyle: "italic" } as MotionStyle}>
+                    {menu.overlay === "local" ? h.local : h.english}
+                  </motion.span>
+                ))}
                 {after && dishes.map((d, i) => <OverlayPill key={d.id} menu={menu} dish={d} visual={d.visual ?? sampled[d.id]} y0={pg.y0} cropH={cropH} index={i} on={isOn(p.selected, d.id)} onClick={() => p.toggle(d)} />)}
               </AnimatePresence>
             </motion.div>
@@ -269,7 +280,7 @@ function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => vo
         </p>
       </div>
 
-      <BottomBar count={p.selected.length} cartCount={p.cartCount} onTap={p.onTap} onHold={p.onHold} />
+      <BottomBar count={p.selected.length} cartCount={p.cartCount} cartTotal={p.cartTotal} onTap={p.onTap} onHold={p.onHold} />
     </div>
   );
 }
@@ -292,6 +303,9 @@ function DishList({ menu, selected, toggle, settings }: { menu: MenuDef; selecte
         return (
           <section key={pi} className="mb-4">
             <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{pg.label}</p>
+            {(menu.headings ?? []).some((h) => h.page === pi) && (
+              <p className="mb-2 flex flex-wrap gap-1.5 px-2">{(menu.headings ?? []).filter((h) => h.page === pi).map((h) => <span key={h.english} className="rounded-full bg-secondary px-2.5 py-0.5 font-display text-sm italic"><span dir="auto" className="font-jp not-italic">{h.local}</span> · {h.english}</span>)}</p>
+            )}
             <ul className="flex flex-col gap-2">
               {list.map((d, i) => {
                 const on = isOn(selected, d.id);
@@ -365,7 +379,7 @@ function OverlayPill({ menu, dish, visual, y0, cropH, on, onClick, index }: { me
   );
 }
 
-function BottomBar({ count, cartCount, onTap, onHold }: { count: number; cartCount: number; onTap: () => void; onHold: () => void }) {
+function BottomBar({ count, cartCount, cartTotal, onTap, onHold }: { count: number; cartCount: number; cartTotal: string | null; onTap: () => void; onHold: () => void }) {
   const [holding, setHolding] = useState(false);
   const timer = useRef<number | null>(null);
   const held = useRef(false);
@@ -393,7 +407,7 @@ function BottomBar({ count, cartCount, onTap, onHold }: { count: number; cartCou
     <div className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto max-w-[440px] px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)]">
       <div className="pointer-events-auto relative flex h-[72px] items-center justify-between rounded-full bg-card/85 px-5 shadow-soft backdrop-blur-xl">
         <div className="w-20 text-xs font-semibold text-muted-foreground">
-          {cartCount > 0 ? <span className="text-foreground">{cartCount} in order</span> : "Nothing yet"}
+          {cartCount > 0 ? <span className="text-foreground">{cartCount} in order{cartTotal ? ` · ${cartTotal}` : ""}</span> : "Nothing yet"}
         </div>
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-[62%]">
           <motion.button
@@ -444,10 +458,10 @@ function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void
   );
 }
 
-function AddedSheet({ dishes, total, onClose, onMore, onDone }: { dishes: DecodedDish[] | null; total: number; onClose: () => void; onMore: () => void; onDone: () => void }) {
+function AddedSheet({ dishes, total, price, onClose, onMore, onDone }: { dishes: DecodedDish[] | null; total: number; price: string | null; onClose: () => void; onMore: () => void; onDone: () => void }) {
   return (
     <Sheet open={!!dishes} onClose={onClose}>
-      <p className="text-sm font-semibold text-accent-foreground">{dishes?.length ? `Added ${dishes.length}` : "Your order"} · {total} item{total === 1 ? "" : "s"} total</p>
+      <p className="text-sm font-semibold text-accent-foreground">{dishes?.length ? `Added ${dishes.length}` : "Your order"} · {total} item{total === 1 ? "" : "s"}{price ? ` · ${price}` : ""}</p>
       <h2 className="mt-1 font-display text-3xl">Anything else?</h2>
       {!!dishes?.length && (
         <ul className="mt-4 flex flex-col gap-2 overflow-y-auto">
@@ -457,6 +471,7 @@ function AddedSheet({ dishes, total, onClose, onMore, onDone }: { dishes: Decode
                 <p dir="auto" className="font-jp text-lg font-bold">{d.localName}</p>
                 <p className="truncate text-xs text-muted-foreground">{d.englishName}</p>
               </div>
+              {orderTotal([{ dish: d, qty: 1 }]) && <span className="shrink-0 text-sm font-semibold tabular-nums">{d.priceText}</span>}
               <Check className="h-4 w-4 shrink-0 text-accent-foreground" />
             </motion.li>
           ))}
@@ -473,9 +488,11 @@ function AddedSheet({ dishes, total, onClose, onMore, onDone }: { dishes: Decode
 /** Every dish on the current menu with + / − steppers. */
 function PickerSheet({ open, menu, cart, setQty, onClose, onDone }: { open: boolean; menu: MenuDef; cart: Cart; setQty: (id: string, q: number) => void; onClose: () => void; onDone: () => void }) {
   const total = Object.values(cart).reduce((a, b) => a + b, 0);
+  const byId = Object.fromEntries(menu.dishes.map((d) => [d.id, d]));
+  const price = orderTotal(Object.entries(cart).flatMap(([k, qty]) => { const dish = qty > 0 ? resolveKey(byId, k) : undefined; return dish ? [{ dish, qty }] : []; }));
   return (
     <Sheet open={open} onClose={onClose}>
-      <p className="text-sm font-semibold text-accent-foreground">{menu.name} · {total} item{total === 1 ? "" : "s"}</p>
+      <p className="text-sm font-semibold text-accent-foreground">{menu.name} · {total} item{total === 1 ? "" : "s"}{price ? ` · ${price}` : ""}</p>
       <h2 className="mt-1 font-display text-3xl">Add or remove dishes</h2>
       <ul className="-mx-2 mt-4 min-h-0 flex-1 overflow-y-auto px-2" onPointerDownCapture={(e) => e.stopPropagation()}>
         {menu.pages.map((pg, pi) => (
@@ -499,7 +516,7 @@ function PickerSheet({ open, menu, cart, setQty, onClose, onDone }: { open: bool
           </li>
         ))}
       </ul>
-      <button onClick={onDone} disabled={total === 0} className="mt-4 shrink-0 rounded-2xl bg-primary py-4 font-semibold text-primary-foreground shadow-soft active:scale-[0.98] transition disabled:opacity-40">Review order</button>
+      <button onClick={onDone} disabled={total === 0} className="mt-4 shrink-0 rounded-2xl bg-primary py-4 font-semibold text-primary-foreground shadow-soft active:scale-[0.98] transition disabled:opacity-40">Review order{price ? ` · ${price}` : ""}</button>
     </Sheet>
   );
 }
@@ -536,8 +553,10 @@ function Stepper({ qty, onChange, label }: { qty: number; onChange: (q: number) 
 }
 
 /* ---------------- Order list ---------------- */
-function OrderScreen({ items, setQty, onBack, onMore, onSpeak, onPhrases }: { items: Item[]; setQty: (id: string, q: number) => void; onBack: () => void; onMore: () => void; onSpeak: () => void; onPhrases: () => void }) {
+function OrderScreen({ items, lang, setQty, onBack, onMore, onSpeak, onPhrases }: { items: Item[]; lang: Lang; setQty: (id: string, q: number) => void; onBack: () => void; onMore: () => void; onSpeak: () => void; onPhrases: () => void }) {
   const s = useSettings();
+  const total = orderTotal(items);
+  const allergy = s.allergyPrompt ? allergySegment(lang, s.allergens) : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-3 px-4 pb-2 pr-14 pt-[max(env(safe-area-inset-top),0.75rem)]">
@@ -555,15 +574,23 @@ function OrderScreen({ items, setQty, onBack, onMore, onSpeak, onPhrases }: { it
               <div className="min-w-0">
                 <p dir="auto" className="font-jp text-2xl font-bold leading-tight">{dish.localName}</p>
                 <p className="mt-1 truncate text-xs text-muted-foreground">{dish.romanized === dish.localName ? dish.englishName : `${dish.romanized} · ${dish.englishName}`}</p>
+                {orderTotal([{ dish, qty }]) && <p className="mt-1 text-sm font-semibold tabular-nums">{qty > 1 ? `${qty} × ${dish.priceText} = ${orderTotal([{ dish, qty }])}` : dish.priceText}</p>}
               </div>
               <Stepper qty={qty} onChange={(q) => setQty(dish.id, q)} label={dish.englishName} />
             </motion.li>
           ))}
         </AnimatePresence>
         {items.length === 0 && <p className="py-16 text-center text-muted-foreground">No dishes yet — add a few.</p>}
+        {allergy && items.length > 0 && (
+          <div className="mt-2 flex gap-3 rounded-3xl border border-destructive/30 bg-destructive/5 p-4">
+            <AlertTriangle className="mt-1 h-4 w-4 shrink-0 text-destructive" />
+            <div className="min-w-0"><p dir="auto" className="font-jp text-base font-bold leading-snug">{allergy.local}</p><p className="mt-1 text-xs text-muted-foreground">{allergy.english} · said with your order</p></div>
+          </div>
+        )}
         <button onClick={onMore} className="mt-2 flex w-full items-center justify-center gap-2 rounded-3xl border border-dashed border-accent py-4 font-semibold"><Plus className="h-4 w-4" />Add more items</button>
       </ul>
       <div className="px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-2">
+        {total && <div className="mb-3 flex items-baseline justify-between border-t border-dashed border-border px-1 pt-3"><span className="font-display text-xl">Total</span><span className="font-display text-2xl font-semibold tabular-nums">{total}</span></div>}
         <div role="group" aria-label="Order style" className="mb-3 grid grid-cols-2 rounded-full bg-secondary p-1 text-sm font-semibold">
           {(["polite", "short"] as const).map((v) => (
             <button key={v} aria-pressed={s.orderStyle === v} onClick={() => { if (s.orderStyle !== v) { feel.toggle(); setSettings({ orderStyle: v }); } }} className="relative rounded-full py-2">
@@ -582,15 +609,18 @@ function OrderScreen({ items, setQty, onBack, onMore, onSpeak, onPhrases }: { it
 
 /* ---------------- Speak ---------------- */
 /** Polite or short spoken order for these items. */
-function orderSegments(lang: Lang, items: Item[], style: Settings["orderStyle"]): Segment[] {
+function orderSegments(lang: Lang, items: Item[], style: Settings["orderStyle"], allergy: Segment | null): Segment[] {
   const segs = composeFor(lang, items);
-  return style === "short" && segs.length > 2 ? segs.slice(1, -1) : segs;
+  const out = style === "short" && segs.length > 2 ? segs.slice(1, -1) : segs;
+  if (!allergy) return out;
+  return style === "short" ? [...out, allergy] : [...out.slice(0, -1), allergy, ...out.slice(-1)];
 }
 
 function SpeakScreen({ items, lang, onClose, onListen, onShow }: { items: Item[]; lang: Lang; onClose: () => void; onListen: () => void; onShow: (text: string, sub: string) => void }) {
   const st = useSettings();
   // Memoised: a new array each render would restart the speech every timer tick.
-  const segments = useMemo(() => orderSegments(lang, items, st.orderStyle), [lang, items, st.orderStyle]);
+  const allergyKey = st.allergyPrompt ? st.allergens.join(",") : "";
+  const segments = useMemo(() => orderSegments(lang, items, st.orderStyle, allergyKey ? allergySegment(lang, allergyKey.split(",")) : null), [lang, items, st.orderStyle, allergyKey]);
   const [active, setActive] = useState(-1);
   const [run, setRun] = useState(0);
   const [elapsed, setElapsed] = useState(0);
