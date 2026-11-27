@@ -1,7 +1,21 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Check, Volume2 } from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, ArrowRight, BookOpen, Camera, Check, Cloud, Download, List, Maximize2, ShieldCheck, Square, Volume2, WifiOff, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { getSettings } from "./settings";
 import { feel } from "./sound";
+
+const DEMO = {
+  local: "Perdone, ¿podemos pedir?",
+  english: "Excuse me, may we order?",
+  allergy: "Soy alérgico a los cacahuetes.",
+  allergyEnglish: "I'm allergic to peanuts — said automatically with your order.",
+};
+const ALLERGY_CHOICES = [
+  { id: "peanuts", local: "cacahuetes" },
+  { id: "shellfish", local: "mariscos" },
+  { id: "dairy", local: "lácteos" },
+  { id: "gluten", local: "gluten" },
+];
 
 /** "Le Carnet" — a leather folio whose parchment pages turn to explain the app. */
 export function Onboarding({ onFinish }: { onFinish: () => void }) {
@@ -9,14 +23,71 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
   const [dir, setDir] = useState(1);
   const [translated, setTranslated] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
+  const [allergies, setAllergies] = useState<string[]>(["peanuts"]);
+  const [speaking, setSpeaking] = useState(false);
+  const [waiter, setWaiter] = useState(false);
+  const speechTimer = useRef<number | null>(null);
   const last = PAGES_N - 1;
+
+  const stopSpeech = () => {
+    if (speechTimer.current) window.clearTimeout(speechTimer.current);
+    speechTimer.current = null;
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
+  };
+
+  useEffect(() => () => {
+    if (speechTimer.current) window.clearTimeout(speechTimer.current);
+    window.speechSynthesis?.cancel();
+  }, []);
 
   const go = (n: number) => {
     if (n < 0 || n > last || n === page) return;
+    stopSpeech();
+    setWaiter(false);
     setDir(n > page ? 1 : -1);
     setPage(n);
     feel.page();
   };
+
+  const playDemo = () => {
+    if (speaking) { feel.tap(); stopSpeech(); return; }
+    feel.select();
+    setSpeaking(true);
+    const synth = window.speechSynthesis;
+    if (!synth) {
+      speechTimer.current = window.setTimeout(() => setSpeaking(false), 3500);
+      return;
+    }
+    let finished = false;
+    const startedAt = Date.now();
+    const finish = () => {
+      if (finished) return;
+      const remaining = 1600 - (Date.now() - startedAt);
+      if (remaining > 0) {
+        if (speechTimer.current) window.clearTimeout(speechTimer.current);
+        speechTimer.current = window.setTimeout(finish, remaining);
+        return;
+      }
+      finished = true;
+      if (speechTimer.current) window.clearTimeout(speechTimer.current);
+      speechTimer.current = null;
+      setSpeaking(false);
+    };
+    const utterance = new SpeechSynthesisUtterance(DEMO.local);
+    utterance.lang = "es-ES";
+    utterance.rate = getSettings().rate;
+    utterance.onend = finish;
+    utterance.onerror = finish;
+    synth.cancel();
+    synth.speak(utterance);
+    speechTimer.current = window.setTimeout(finish, 6500);
+  };
+
+  const chosenAllergies = ALLERGY_CHOICES.filter((a) => allergies.includes(a.id));
+  const allergyPreview = chosenAllergies.length
+    ? `Soy alérgico a: ${chosenAllergies.map((a) => a.local).join(", ")}.`
+    : "Choose an allergy to preview your note.";
 
   const body = [
     <Cover key="c" />,
@@ -65,16 +136,73 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
       <Hint>Swipe this page to try it</Hint>
     </Leaf>,
     <Leaf key="s" kicker="IV · Au serveur" title="Your phone orders out loud">
-      <div className="mt-2 rounded-xl border border-border bg-card p-4">
-        <Volume2 className="mx-auto h-6 w-6 text-accent-foreground" />
-        <p className="mt-2 font-display text-xl">Perdone, ¿podemos pedir?</p>
-        <p className="text-sm text-muted-foreground">Excuse me, may we order?</p>
+      <div className="mt-2 rounded-[1.4rem] bg-primary p-4 text-primary-foreground shadow-soft">
+        <div className="flex h-7 items-center justify-center gap-1" aria-hidden="true">
+          {[10, 20, 14, 26, 17, 23, 12, 19, 9].map((h, i) => (
+            <motion.span key={i} className="w-1 rounded-full bg-primary-foreground/80" style={{ height: h }}
+              animate={speaking ? { scaleY: [0.45, 1, 0.55], opacity: [0.5, 1, 0.65] } : { scaleY: 0.45, opacity: 0.45 }}
+              transition={{ duration: 0.75, repeat: speaking ? Infinity : 0, delay: i * 0.06 }} />
+          ))}
+        </div>
+        <p dir="auto" className="mt-2 font-display text-xl leading-tight">{DEMO.local}</p>
+        <p className="mt-1 text-xs text-primary-foreground/75">{DEMO.english}</p>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button onClick={playDemo} aria-label={speaking ? "Stop spoken demo" : "Play spoken demo"} className="flex items-center justify-center gap-1.5 rounded-full bg-primary-foreground px-3 py-2.5 text-xs font-semibold text-primary active:scale-95 transition">
+            {speaking ? <Square className="h-3.5 w-3.5" fill="currentColor" /> : <Volume2 className="h-4 w-4" />}{speaking ? "Stop" : "Hear it"}
+          </button>
+          <button onClick={() => { feel.toggle(); setWaiter(true); }} className="flex items-center justify-center gap-1.5 rounded-full border border-primary-foreground/35 px-3 py-2.5 text-xs font-semibold active:scale-95 transition">
+            <Maximize2 className="h-3.5 w-3.5" />Waiter view
+          </button>
+        </div>
+        <p className="mt-2 text-center text-[11px] text-primary-foreground/70" aria-live="polite">{speaking ? "Speaking in Spanish…" : "Tap Hear it for a live demo"}</p>
       </div>
-      <p className="mt-4 text-sm text-muted-foreground">Hold the big button and Nomayd speaks politely in the waiter's language, with big subtitles to show them.</p>
+      <div className="mx-auto mt-3 flex max-w-[18rem] items-start gap-2 rounded-2xl border border-accent bg-card px-3 py-2.5 text-left">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent-foreground" />
+        <div><p dir="auto" className="text-xs font-semibold">{DEMO.allergy}</p><p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{DEMO.allergyEnglish}</p></div>
+      </div>
+    </Leaf>,
+    <Leaf key="a" kicker="V · En toute sécurité" title="Your allergies travel with you">
+      <div className="mx-auto flex w-fit items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-[11px] font-semibold text-secondary-foreground"><ShieldCheck className="h-3.5 w-3.5" />Settings · Allergies & diet</div>
+      <p className="mx-auto mt-3 max-w-[18rem] text-sm text-muted-foreground">Set your real allergies and diet in Settings. Dishes can warn you, and your safety note is shown and spoken automatically.</p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        {ALLERGY_CHOICES.map((a) => {
+          const on = allergies.includes(a.id);
+          return (
+            <button key={a.id} aria-pressed={on} onClick={() => { (on ? feel.deselect : feel.select)(); setAllergies((all) => on ? all.filter((x) => x !== a.id) : [...all, a.id]); }}
+              className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize transition ${on ? "border-primary bg-primary text-primary-foreground" : "border-accent bg-card"}`}>{a.id}</button>
+          );
+        })}
+      </div>
+      <div className="mt-4 rounded-2xl border border-accent bg-card p-4 text-left">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Live Spanish preview</p>
+        <p dir="auto" className="mt-1 font-display text-xl leading-snug">{allergyPreview}</p>
+      </div>
+      <Hint>Tap allergies to change the example</Hint>
+    </Leaf>,
+    <Leaf key="o" kicker="VI · Voyage hors-ligne" title="Ready before you fly">
+      <div className="mt-2 rounded-2xl border border-border bg-card p-4 text-left">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-secondary"><Download className="h-5 w-5" /></span>
+          <div className="min-w-0"><p className="font-display text-xl">Spain travel pack</p><p className="text-xs text-muted-foreground">Menu text + Spanish voice</p></div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+          <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1"><Cloud className="h-3 w-3" />Cloud when online</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1"><WifiOff className="h-3 w-3" />On-device offline</span>
+        </div>
+      </div>
+      <p className="mx-auto mt-3 max-w-[18rem] text-sm text-muted-foreground">Download a whole country pack, or choose only text or voice. Online translation stays preferred when available.</p>
+      <div className="mt-4 flex items-center justify-center gap-3 rounded-2xl border border-dashed border-accent bg-card px-4 py-3 text-xs font-semibold">
+        <BookOpen className="h-4 w-4" /><span>Journal</span><motion.span animate={{ x: [0, 5, 0] }} transition={{ duration: 1.6, repeat: Infinity }}><ArrowRight className="h-4 w-4 text-accent-foreground" /></motion.span><Camera className="h-4 w-4" /><span>Scan</span>
+      </div>
+      <Hint>Swipe left from your journal to scan; swipe right to return</Hint>
     </Leaf>,
     <Leaf key="e" kicker="Bon appétit" title="Your dining journal awaits">
       <p className="text-sm text-muted-foreground">Every menu you open is saved with its original photo, ready to translate again.</p>
-      <button onClick={() => { feel.done(); onFinish(); }} className="mx-auto mt-6 flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 font-semibold text-primary-foreground shadow-soft active:scale-95 transition">
+      <div className="mx-auto mt-4 flex max-w-[18rem] flex-wrap justify-center gap-1.5 text-[11px] font-semibold">
+        {["List view", "Sizes & prices", "Order totals", "Phrasebook", "Waiter replies"].map((feature) => <span key={feature} className="rounded-full border border-accent bg-card px-2.5 py-1">{feature}</span>)}
+      </div>
+      <div className="mx-auto mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><List className="h-3.5 w-3.5" />Everything stays in one simple flow.</div>
+      <button onClick={() => { stopSpeech(); feel.done(); onFinish(); }} className="mx-auto mt-5 flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 font-semibold text-primary-foreground shadow-soft active:scale-95 transition">
         Open my Dining Journal <ArrowRight className="h-4 w-4" />
       </button>
     </Leaf>,
@@ -83,7 +211,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
   return (
     <div className="folio-leather relative flex min-h-0 flex-1 flex-col px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-[max(env(safe-area-inset-top),0.75rem)]">
       <div className="flex h-9 items-center justify-end pr-11">
-        <button onClick={() => { feel.tap(); onFinish(); }} className="rounded-full border border-accent/80 px-4 py-1.5 text-xs font-semibold tracking-wide text-accent">Skip to Menus</button>
+        <button onClick={() => { stopSpeech(); feel.tap(); onFinish(); }} className="rounded-full border border-accent/80 px-4 py-1.5 text-xs font-semibold tracking-wide text-accent">Skip to Menus</button>
       </div>
       <div className="relative mt-4 min-h-0 flex-1 [perspective:1600px]">
         <AnimatePresence initial={false} custom={dir} mode="popLayout">
@@ -117,15 +245,30 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
           <button key={i} aria-label={`Page ${i + 1}`} onClick={() => go(i)} className={`h-1.5 rounded-full transition-all ${i === page ? "w-6 bg-accent" : "w-1.5 bg-accent/40"}`} />
         ))}
       </div>
+      <AnimatePresence>{waiter && <WaiterPreview onClose={() => { feel.tap(); setWaiter(false); }} />}</AnimatePresence>
     </div>
   );
 }
 
-const PAGES_N = 6;
+const PAGES_N = 8;
+
+function WaiterPreview({ onClose }: { onClose: () => void }) {
+  return (
+    <motion.div role="dialog" aria-modal="true" aria-label="Waiter view demo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[70] mx-auto flex max-w-[440px] flex-col justify-center bg-primary px-8 text-primary-foreground">
+      <button aria-label="Close waiter preview" onClick={onClose} className="absolute right-4 top-[max(env(safe-area-inset-top),1rem)] grid h-11 w-11 place-items-center rounded-full bg-primary-foreground/15"><X className="h-5 w-5" /></button>
+      <p className="mb-8 text-[11px] font-semibold uppercase tracking-[0.28em] text-primary-foreground/65">Show this to your waiter</p>
+      <motion.p dir="auto" initial={{ scale: 0.94, y: 8 }} animate={{ scale: 1, y: 0 }} className="font-display text-[2.6rem] font-semibold leading-[1.15]">{DEMO.local}</motion.p>
+      <p className="mt-5 text-base text-primary-foreground/70">{DEMO.english}</p>
+      <div className="mt-8 rounded-2xl border border-primary-foreground/25 p-4"><p dir="auto" className="font-display text-xl">{DEMO.allergy}</p></div>
+      <button onClick={onClose} className="absolute inset-x-8 bottom-[max(env(safe-area-inset-bottom),1.5rem)] rounded-full border border-primary-foreground/30 py-3 text-sm font-semibold">Back to the tour</button>
+    </motion.div>
+  );
+}
 
 function Cover() {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center">
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto">
       <div className="rounded-full border border-accent px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.3em] text-accent-foreground">Le Carnet</div>
       <h1 className="mt-6 font-display text-6xl italic">Nomayd</h1>
       <div className="my-5 h-px w-24 bg-accent" />
@@ -137,10 +280,10 @@ function Cover() {
 
 function Leaf({ kicker, title, children }: { kicker: string; title: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col justify-center">
+    <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto py-1">
       <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-accent-foreground/80">{kicker}</p>
       <h2 className="mx-auto mt-3 max-w-[17rem] font-display text-[2rem] leading-tight">{title}</h2>
-      <div className="mx-auto my-4 h-px w-16 bg-accent" />
+      <div className="mx-auto my-4 h-px w-16 shrink-0 bg-accent" />
       {children}
     </div>
   );

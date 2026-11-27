@@ -115,18 +115,24 @@ function App() {
         {screen === "onboarding" && <Slide key="onb"><Onboarding onFinish={finishOnboarding} /></Slide>}
         {screen === "home" && (
           <Slide key="home">
-            <Journal
-              menus={MENUS.filter((m) => !hidden.includes(m.id))}
-              meta={meta}
-              hidden={hidden.length}
-              onOpen={(m) => { feel.page(); setMenuId(m.id); setPage(0); setSelected([]); saveMeta(m.id, { opened: Date.now() }); setScreen("menu"); }}
-              onDelete={(id) => saveHidden([...hidden, id])}
-              onRestore={() => saveHidden([])}
-              onReplay={() => setScreen("onboarding")}
-              onSettings={() => { feel.tap(); go("settings"); }}
-              onScan={() => { feel.tap(); go("scan"); }}
-              onPhrases={() => { feel.tap(); go("phrases"); }}
-            />
+            <motion.div
+              className="flex min-h-0 flex-1 flex-col"
+              drag="x" dragDirectionLock dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.65, right: 0.04 }}
+              onDragEnd={(_, i) => { if (i.offset.x < -95 || (i.offset.x < -55 && i.velocity.x < -650)) { feel.page(); go("scan"); } }}
+            >
+              <Journal
+                menus={MENUS.filter((m) => !hidden.includes(m.id))}
+                meta={meta}
+                hidden={hidden.length}
+                onOpen={(m) => { feel.page(); setMenuId(m.id); setPage(0); setSelected([]); saveMeta(m.id, { opened: Date.now() }); setScreen("menu"); }}
+                onDelete={(id) => saveHidden([...hidden, id])}
+                onRestore={() => saveHidden([])}
+                onReplay={() => setScreen("onboarding")}
+                onSettings={() => { feel.tap(); go("settings"); }}
+                onScan={() => { feel.tap(); go("scan"); }}
+                onPhrases={() => { feel.tap(); go("phrases"); }}
+              />
+            </motion.div>
           </Slide>
         )}
         {screen === "menu" && (
@@ -157,7 +163,17 @@ function App() {
         )}
         {screen === "settings" && <Slide key="settings"><SettingsScreen onBack={() => setScreen(back === "settings" ? "home" : back)} onReplay={() => setScreen("onboarding")} onClearHistory={() => saveHidden(MENUS.map((m) => m.id))} /></Slide>}
         {screen === "phrases" && <Slide key="phrases"><Phrasebook lang={menu.lang} onBack={() => setScreen(back)} onShow={(text, sub) => setShow({ text, sub })} /></Slide>}
-        {screen === "scan" && <Slide key="scan"><ScanScreen onBack={() => setScreen("home")} onDemo={() => { setMenuId("tokyo"); setPage(0); setSelected([]); setScreen("menu"); }} /></Slide>}
+        {screen === "scan" && (
+          <Slide key="scan">
+            <motion.div
+              className="flex min-h-0 flex-1 flex-col"
+              drag="x" dragDirectionLock dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.04, right: 0.65 }}
+              onDragEnd={(_, i) => { if (i.offset.x > 95 || (i.offset.x > 55 && i.velocity.x > 650)) { feel.page(); setScreen("home"); } }}
+            >
+              <ScanScreen onBack={() => setScreen("home")} onDemo={() => { setMenuId("tokyo"); setPage(0); setSelected([]); setScreen("menu"); }} />
+            </motion.div>
+          </Slide>
+        )}
         {screen === "listen" && <Slide key="listen"><ListenScreen lang={menu.lang} onBack={() => setScreen("speak")} onShow={(text, sub) => setShow({ text, sub })} /></Slide>}
       </AnimatePresence>
 
