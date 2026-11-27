@@ -108,15 +108,18 @@ export function Phrasebook({ lang: initial, onBack, onShow }: { lang: Lang; onBa
 
 /** Full-screen giant text for the waiter to read. */
 export function ShowToWaiter({ text, sub, onClose }: { text: string | null; sub?: string; onClose: () => void }) {
+  const size = (text?.length ?? 0) > 360 ? "text-[1.35rem] leading-[1.55]" : (text?.length ?? 0) > 180 ? "text-[1.8rem] leading-[1.45]" : "text-[2.6rem] leading-[1.35]";
   return (
     <AnimatePresence>
       {text && (
         <motion.div role="dialog" aria-label="Show to waiter" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}
-          className="fixed inset-0 z-[90] mx-auto flex max-w-[440px] flex-col justify-center bg-primary px-8 text-primary-foreground">
-          <button aria-label="Close" onClick={onClose} className="absolute right-4 top-[max(env(safe-area-inset-top),1rem)] grid h-11 w-11 place-items-center rounded-full bg-primary-foreground/15"><X className="h-5 w-5" /></button>
-          <motion.p dir="auto" initial={{ scale: 0.94 }} animate={{ scale: 1 }} className="font-jp text-[2.6rem] font-bold leading-[1.35]">{text}</motion.p>
-          {sub && <p className="mt-6 text-base opacity-75">{sub}</p>}
-          <p className="absolute inset-x-0 bottom-[max(env(safe-area-inset-bottom),1.5rem)] text-center text-xs opacity-60">Tap anywhere to close</p>
+          className="fixed inset-0 z-[90] mx-auto max-w-[440px] overflow-y-auto bg-primary text-primary-foreground">
+          <button aria-label="Close" onClick={onClose} className="absolute right-4 top-[max(env(safe-area-inset-top),1rem)] z-10 grid h-11 w-11 place-items-center rounded-full bg-primary-foreground/15"><X className="h-5 w-5" /></button>
+          <div className="flex min-h-full flex-col justify-center px-6 py-20">
+            <motion.p dir="auto" initial={{ scale: 0.97 }} animate={{ scale: 1 }} className={`font-jp font-bold ${size}`}>{text}</motion.p>
+            {sub && <p className="mt-6 text-sm leading-relaxed opacity-75">{sub}</p>}
+            <p className="mt-10 text-center text-xs opacity-60">Tap anywhere to close</p>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>

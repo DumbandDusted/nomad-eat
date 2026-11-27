@@ -21,9 +21,6 @@ export function Journal(p: { menus: MenuDef[]; meta: Record<string, MenuMeta>; h
   const dishes = p.menus.reduce((a, m) => a + m.dishes.length, 0);
   return (
     <div className="relative min-h-0 flex-1 overflow-y-auto pb-10">
-      <button onClick={p.onScan} aria-label="Open camera scanner" title="Swipe left to scan a menu" className="absolute right-0 top-1/2 z-10 grid h-16 w-7 -translate-y-1/2 place-items-center rounded-l-full border border-r-0 border-primary bg-primary text-primary-foreground shadow-soft active:scale-95 transition">
-        <Camera className="h-4 w-4" />
-      </button>
       <header className="px-6 pt-[max(env(safe-area-inset-top),1rem)]">
         <div className="flex h-9 items-center pr-11">
           <Wordmark className="text-2xl" />

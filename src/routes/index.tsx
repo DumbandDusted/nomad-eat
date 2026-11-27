@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AnimatePresence, motion, type MotionStyle } from "framer-motion";
-import { AlertTriangle, ArrowLeft, BookOpen, Check, Flame, Layers, LayoutList, Maximize2, Mic, Minus, Plus, RotateCcw, Square, Volume2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BookOpen, Check, Flame, Layers, LayoutList, Maximize2, Mic, Minus, Plus, Volume2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cartKey, haptic, resolveKey, type DecodedDish, type Segment } from "@/nomayd/data";
 import { profileVars, sampleProfile, type VisualProfile } from "@/nomayd/visual";
@@ -673,8 +673,6 @@ function SpeakScreen({ items, lang, onClose, onListen, onShow }: { items: Item[]
   const allergyKey = st.allergyPrompt ? st.allergens.join(",") : "";
   const segments = useMemo(() => orderSegments(lang, items, st.orderStyle, allergyKey ? allergySegment(lang, allergyKey.split(",")) : null), [lang, items, st.orderStyle, allergyKey]);
   const [active, setActive] = useState(-1);
-  const [run, setRun] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
   const playing = active >= 0 && active < segments.length;
 
   useEffect(() => {
@@ -707,14 +705,7 @@ function SpeakScreen({ items, lang, onClose, onListen, onShow }: { items: Item[]
     if (cues) haptic([20, 30, 20]);
     const t = window.setTimeout(() => say(0), 300);
     return () => { cancelled = true; window.clearTimeout(t); synth?.cancel(); };
-  }, [run, segments, lang]);
-
-  useEffect(() => { setElapsed(0); }, [run]);
-  useEffect(() => {
-    if (!playing) return;
-    const id = window.setInterval(() => setElapsed((e) => e + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [playing]);
+  }, [segments, lang]);
 
   if (!segments.length) return null;
   const cur = segments[Math.min(Math.max(active, 0), segments.length - 1)]!;
@@ -736,7 +727,7 @@ function SpeakScreen({ items, lang, onClose, onListen, onShow }: { items: Item[]
         <Wave className="mt-6 h-20" live={playing && st.speakAloud} />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-16 pt-6">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-6">
         <p dir="auto" className={`font-jp font-bold ${fullLocal.length > 140 ? "text-lg leading-[1.7]" : fullLocal.length > 70 ? "text-[1.35rem] leading-[1.65]" : "text-[1.7rem] leading-[1.6]"}`}>
           {segments.map((x, i) => (
             <motion.span key={i} animate={{ opacity: i <= active ? 1 : 0.28 }} className={`box-decoration-clone rounded-lg px-1 transition-colors ${i === active ? "bg-accent text-primary-deep" : ""}`}>{x.local} </motion.span>
@@ -748,7 +739,6 @@ function SpeakScreen({ items, lang, onClose, onListen, onShow }: { items: Item[]
           </p>
         )}
         {st.romanization && fullRoman !== fullLocal && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{fullRoman}</p>}
-        <button onClick={() => { feel.tap(); onShow(fullLocal, fullRoman); }} className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-2 text-xs font-semibold shadow-sm"><Maximize2 className="h-3.5 w-3.5" />Show to waiter</button>
         <AnimatePresence>
           {!playing && active >= segments.length && st.listenReply && (
             <motion.button initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} onClick={() => { feel.tap(); onListen(); }}
@@ -759,13 +749,10 @@ function SpeakScreen({ items, lang, onClose, onListen, onShow }: { items: Item[]
         </AnimatePresence>
       </div>
 
-      <div className="flex items-center justify-between px-10 pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-4">
-        <span className="w-12 font-display text-xl tabular-nums text-muted-foreground">{`0${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`}</span>
-        <button onClick={() => { if (playing) { window.speechSynthesis?.cancel(); setActive(segments.length); haptic(15); } else { setRun((r) => r + 1); } }}
-          aria-label={playing ? "Stop" : "Say again"} className="grid h-20 w-20 place-items-center rounded-full bg-primary text-primary-foreground shadow-soft ring-[10px] ring-card active:scale-95 transition">
-          {playing ? <Square className="h-7 w-7" fill="currentColor" /> : <RotateCcw className="h-7 w-7" />}
+      <div className="shrink-0 bg-background px-6 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-3">
+        <button onClick={() => { feel.tap(); onShow(fullLocal, fullRoman === fullLocal ? "" : fullRoman); }} className="flex h-14 w-full items-center justify-center gap-2.5 rounded-full bg-primary font-semibold text-primary-foreground shadow-soft transition active:scale-[0.98]">
+          <Maximize2 className="h-5 w-5" />Show to waiter
         </button>
-        <span className="w-12 text-right text-xs font-semibold text-muted-foreground">{playing ? "Stop" : "Again"}</span>
       </div>
     </div>
   );
