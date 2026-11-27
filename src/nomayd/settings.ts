@@ -28,6 +28,9 @@ export interface Settings {
   autoMatch: boolean;
   /** Add "I'm allergic to …" to every order, spoken and shown. */
   allergyPrompt: boolean;
+  /** Last chosen menu view and Before/After, kept across screens and menus. */
+  menuView: "overlay" | "list";
+  menuAfter: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -36,6 +39,7 @@ export const DEFAULTS: Settings = {
   cloud: true, showSource: true, wifiOnly: true, model: "Downloadable", packs: [],
   allergens: [], diet: [], spice: 2, saveMenus: true,
   theme: "light", fontScale: 1, contrast: false, autoMatch: true, allergyPrompt: true,
+  menuView: "overlay", menuAfter: true,
 };
 
 const KEY = "nomayd-settings";

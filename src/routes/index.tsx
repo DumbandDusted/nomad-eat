@@ -210,8 +210,9 @@ function Slide({ children }: { children: React.ReactNode }) {
 const isOn = (selected: string[], id: string) => selected.some((k) => k === id || k.startsWith(`${id}|`));
 
 function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => void; selected: string[]; cartCount: number; cartTotal: string | null; liveCount: number; liveTotal: string | null; toggle: (d: DecodedDish) => void; onBack: () => void; onTap: () => void; onHold: () => void }) {
-  const [after, setAfter] = useState(true);
-  const [view, setView] = useState<"overlay" | "list">("overlay");
+  const { menuAfter: after, menuView: view } = useSettings();
+  const setAfter = (v: boolean) => setSettings({ menuAfter: v });
+  const setView = (v: "overlay" | "list") => setSettings({ menuView: v });
   const settings = useSettings();
   const { menu } = p;
   const pg = menu.pages[p.page] ?? menu.pages[0]!;
@@ -279,7 +280,7 @@ function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => vo
                 {after && (menu.headings ?? []).filter((h) => h.page === p.page).map((h) => (
                   <motion.span key={h.english} aria-label={`Section: ${h.english}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                     className="overlay-pill pointer-events-none absolute flex items-center whitespace-nowrap px-[0.2em] leading-none tracking-wide"
-                    style={{ ...profileVars(dishes[0]?.visual ?? menu.visual), left: `${(h.box.x / menu.w) * 100}%`, top: `${((h.box.y - pg.y0) / cropH) * 100}%`, minWidth: `${(h.box.w / menu.w) * 100}%`, height: `${(h.box.h / cropH) * 100}%`, fontSize: `${((h.box.h * 0.8) / menu.w) * 100}cqw`, fontStyle: "italic" } as MotionStyle}>
+                    style={{ ...profileVars(dishes[0]?.visual ?? menu.visual), left: `${(h.box.x / menu.w) * 100}%`, top: `${((h.box.y - pg.y0) / cropH) * 100}%`, width: `${(h.box.w / menu.w) * 100}%`, whiteSpace: "nowrap", overflow: "hidden", height: `${(h.box.h / cropH) * 100}%`, fontSize: `${(Math.min(h.box.h * 0.7, (h.box.w * 0.92) / (h.english.length * 0.5)) / menu.w) * 100}cqw`, fontStyle: "italic" } as MotionStyle}>
                     {menu.overlay === "local" ? h.local : h.english}
                   </motion.span>
                 ))}
@@ -375,7 +376,7 @@ function OverlayPill({ menu, dish, visual, y0, cropH, on, onClick, index }: { me
   const lines = wrap && name.length > 14 && w / h < 5.5 ? (w / h < 1.8 ? 3 : 2) : 1;
   const perLine = Math.ceil(name.length / lines);
   const cw = menu.identity === "tapas" ? 0.62 : 0.52;
-  const fs = wrap ? Math.min((h / lines) * 0.78, w / (perLine * cw)) : Math.min(h * 0.62, (w * 1.6) / (name.length * cw));
+  const fs = wrap ? Math.min((h / lines) * 0.78, w / (perLine * cw)) : Math.min(h * 0.62, (w * 0.92) / ((name.length + (dish.variants ? 1.5 : 0)) * cw));
   return (
     <motion.button
       onClick={(e) => { e.stopPropagation(); onClick(); }}
@@ -386,7 +387,7 @@ function OverlayPill({ menu, dish, visual, y0, cropH, on, onClick, index }: { me
       exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.15 } }}
       transition={{ ...spring, delay: index * 0.02 }}
       className={`overlay-pill absolute flex items-center px-[0.2em] ${wrap ? "justify-center text-center" : "justify-start text-left"} leading-[1.05] tracking-tight transition-colors ${on ? "ring-2 ring-card" : ""} ${low ? "underline decoration-dotted underline-offset-2" : ""}`}
-      style={{ ...profileVars(visual), left: `${(x / menu.w) * 100}%`, top: `${((y - y0) / cropH) * 100}%`, ...(wrap ? { width: `${(w / menu.w) * 100}%` } : { minWidth: `${(w / menu.w) * 100}%`, whiteSpace: "nowrap" }), height: `${(h / cropH) * 100}%`, fontSize: `${(fs / menu.w) * 100}cqw` } as MotionStyle}
+      style={{ ...profileVars(visual), left: `${(x / menu.w) * 100}%`, top: `${((y - y0) / cropH) * 100}%`, ...(wrap ? { width: `${(w / menu.w) * 100}%` } : { width: `${(w / menu.w) * 100}%`, whiteSpace: "nowrap", overflow: "hidden" }), height: `${(h / cropH) * 100}%`, fontSize: `${(fs / menu.w) * 100}cqw` } as MotionStyle}
     >
       {name}{dish.variants && <span className="ml-[0.3em] opacity-70">▾</span>}
       <AnimatePresence>
