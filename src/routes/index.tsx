@@ -8,7 +8,7 @@ import { getSettings, setSettings, useSettings, type Settings } from "@/nomayd/s
 import { ListenScreen, NetBadge, Phrasebook, ScanScreen, ShowToWaiter } from "@/nomayd/Extras";
 import { SettingsScreen } from "@/nomayd/Settings";
 import { orderTotal, allergySegment } from "@/nomayd/order";
-import { MENUS, VOICE, composeFor, type Lang, type MenuDef } from "@/nomayd/menus";
+import { MENUS, VOICE, composeFor, type Lang, type MenuDef, type MenuHeading } from "@/nomayd/menus";
 import { feel } from "@/nomayd/sound";
 import { MuteToggle } from "@/nomayd/MuteToggle";
 import { Onboarding } from "@/nomayd/Onboarding";
@@ -264,14 +264,17 @@ function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => vo
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-36">
         {view === "list" ? (
-          <DishList menu={menu} selected={p.selected} toggle={p.toggle} settings={settings} />
+          <motion.div drag="x" dragDirectionLock dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.04, right: 0.3 }}
+            onDragEnd={(_, i) => { if (i.offset.x > 70) { feel.page(); setView("overlay"); } }}>
+            <DishList menu={menu} selected={p.selected} toggle={p.toggle} settings={settings} />
+          </motion.div>
         ) : (
           <>
             <motion.div
               key={`p${p.page}`}
               initial={{ opacity: 0, rotateY: 8 }} animate={{ opacity: 1, rotateY: 0 }} transition={{ duration: 0.4 }}
-              drag={multi ? "x" : false} dragConstraints={{ left: 0, right: 0 }} dragElastic={0.2}
-              onDragEnd={(_, i) => { if (i.offset.x < -70 && p.page < menu.pages.length - 1) p.setPage(p.page + 1); else if (i.offset.x > 70 && p.page > 0) p.setPage(p.page - 1); }}
+              drag="x" dragDirectionLock dragConstraints={{ left: 0, right: 0 }} dragElastic={0.2}
+              onDragEnd={(_, i) => { if (i.offset.x < -70) { if (p.page < menu.pages.length - 1) p.setPage(p.page + 1); else { feel.page(); setView("list"); } } else if (i.offset.x > 70 && p.page > 0) p.setPage(p.page - 1); }}
               className={`ident-${menu.identity} relative overflow-hidden rounded-3xl border border-border shadow-soft`}
               style={{ aspectRatio: `${menu.w} / ${cropH}`, containerType: "inline-size", ...profileVars(menu.visual) } as MotionStyle}
             >
@@ -307,6 +310,24 @@ function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => vo
   );
 }
 
+/** Puts each dish under the nearest section title above it (same column first), keeping menu order. */
+function groupByHeading(list: DecodedDish[], heads: MenuHeading[]): { heading: MenuHeading | null; dishes: DecodedDish[] }[] {
+  if (!heads.length) return [{ heading: null, dishes: list }];
+  const owner = (d: DecodedDish) => {
+    const cx = d.box.x + d.box.w / 2;
+    const above = heads.filter((h) => h.box.y <= d.box.y + d.box.h / 2);
+    const pool = above.length ? above : heads;
+    return pool.reduce((best, h) => {
+      const score = (h2: MenuHeading) => Math.abs(h2.box.x + h2.box.w / 2 - cx) * 2 + Math.max(0, d.box.y - h2.box.y);
+      return score(h) < score(best) ? h : best;
+    });
+  };
+  const groups = heads.map((h) => ({ heading: h as MenuHeading | null, dishes: [] as DecodedDish[] }));
+  for (const d of list) groups[heads.indexOf(owner(d))]!.dishes.push(d);
+  const first = (g: { dishes: DecodedDish[] }) => list.indexOf(g.dishes[0]!);
+  return groups.filter((g) => g.dishes.length).sort((a, b) => first(a) - first(b));
+}
+
 /** Dish warnings from the user's allergens, diet and spice tolerance. */
 function warnings(d: DecodedDish, s: Settings): string[] {
   const w = (d.allergens ?? []).filter((a) => s.allergens.includes(a)).map((a) => `Contains ${a}`);
@@ -325,11 +346,17 @@ function DishList({ menu, selected, toggle, settings }: { menu: MenuDef; selecte
         return (
           <section key={pi} className="mb-4">
             <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{pg.label}</p>
-            {(menu.headings ?? []).some((h) => h.page === pi) && (
-              <p className="mb-2 flex flex-wrap gap-1.5 px-2">{(menu.headings ?? []).filter((h) => h.page === pi).map((h) => <span key={h.english} className="rounded-full bg-secondary px-2.5 py-0.5 font-display text-sm italic"><span dir="auto" className="font-jp not-italic">{h.local}</span> · {h.english}</span>)}</p>
-            )}
+            {groupByHeading(list, (menu.headings ?? []).filter((h) => h.page === pi)).map((g, gi) => (
+              <div key={gi} className="mb-3">
+                {g.heading && (
+                  <div className="mb-2 mt-1 flex items-center gap-2 px-2" aria-label={`Section: ${g.heading.english}`}>
+                    <span className="min-w-0 truncate font-display text-base italic"><span dir="auto" className="font-jp not-italic">{g.heading.local}</span> · {g.heading.english}</span>
+                    <span className="h-px min-w-4 flex-1 bg-border" />
+                    <span className="shrink-0 text-[11px] text-muted-foreground">{g.dishes.length}</span>
+                  </div>
+                )}
             <ul className="flex flex-col gap-2">
-              {list.map((d, i) => {
+              {g.dishes.map((d, i) => {
                 const on = isOn(selected, d.id);
                 const w = warnings(d, settings);
                 const low = (d.confidence ?? 1) < 0.7;
@@ -360,6 +387,8 @@ function DishList({ menu, selected, toggle, settings }: { menu: MenuDef; selecte
                 );
               })}
             </ul>
+              </div>
+            ))}
           </section>
         );
       })}
