@@ -3,6 +3,7 @@ import bodegaAsset from "@/assets/bodega-menu.png.asset.json";
 import tapasAsset from "@/assets/tapas-menu.png.asset.json";
 import sichuanAsset from "@/assets/sichuan-menu.png.asset.json";
 import { MORE_MENUS } from "./menus-more";
+import { section, splitEntries } from "./headings";
 import { DEMO_DISHES, PAGES as TOKYO_PAGES, composeOrder, type DecodedDish, type Segment } from "./data";
 
 export type Lang = "ja" | "es" | "zh" | "ar" | "ur";
@@ -54,6 +55,9 @@ const BODEGA: DecodedDish[] = [
   bodegaRow("fruta", 2, "Fruta del tiempo", "Fresh Fruit", "€5.00", 444, 95),
   bodegaRow("natillas", 2, "Natillas caseras con canela", "Custard with Cinnamon", "€6.00", 466, 145),
   bodegaRow("helado", 2, "Helado casero", "Home-made Ice Cream", "€6.50", 488, 270),
+  section(0, "De primero", "Starters", 20, 57, 66, 20),
+  section(1, "De segundo", "Mains", 20, 196, 72, 20),
+  section(2, "De postre", "Dessert", 20, 422, 64, 20),
 ];
 
 // 5 Tapas — 1024x1448, printed in English; overlay shows the Spanish to say
@@ -110,13 +114,17 @@ const SICHUAN: DecodedDish[] = [
   zh("lazijiding", "辣子鸡丁", "làzǐ jīdīng", "Diced Chili Chicken", "18元", 2, 1368),
   zh("jiachang", "家常豆腐", "jiācháng dòufu", "Home-style Tofu", "18元", 2, 1610),
   zh("huiguo", "回锅肉", "huíguō ròu", "Twice-cooked Pork", "22元", 2, 1710),
+  section(0, "特色篇", "Signature Dishes", 100, 25, 290, 85),
+  section(1, "热菜篇", "Hot Dishes", 535, 995, 240, 75),
+  section(1, "凉菜篇", "Cold Dishes", 105, 1205, 290, 80),
 ];
 
 /** Order pages by their printed page number (when the menu shows one), remapping dishes to match. */
 export function orientPages(m: MenuDef): MenuDef {
   if (!m.pages.some((p) => p.printed != null)) return m;
   const order = m.pages.map((_, i) => i).sort((a, b) => (m.pages[a]!.printed ?? Infinity) - (m.pages[b]!.printed ?? Infinity));
-  return { ...m, pages: order.map((i) => m.pages[i]!), dishes: m.dishes.map((x) => ({ ...x, page: order.indexOf(x.page) })) };
+  const remap = <T extends { page: number }>(x: T): T => ({ ...x, page: order.indexOf(x.page) });
+  return { ...m, pages: order.map((i) => m.pages[i]!), dishes: m.dishes.map(remap), ...(m.headings ? { headings: m.headings.map(remap) } : {}) };
 }
 
 const BASE_MENUS: MenuDef[] = [
@@ -172,7 +180,14 @@ function enrich(m: MenuDef): MenuDef {
   return ex ? { ...m, dishes: m.dishes.map((x) => ({ ...x, ...ex[x.id] })) } : m;
 }
 
-export const MENUS: MenuDef[] = BASE_MENUS.map(orientPages).map(enrich);
+/** Pull recognised section titles out of the decoded dishes. */
+export function separateHeadings(m: MenuDef): MenuDef {
+  const { dishes, headings } = splitEntries(m.dishes);
+  const all = [...(m.headings ?? []), ...headings];
+  return { ...m, dishes, ...(all.length ? { headings: all } : {}) };
+}
+
+export const MENUS: MenuDef[] = BASE_MENUS.map(separateHeadings).map(orientPages).map(enrich);
 
 export const VOICE: Record<Lang, string> = { ja: "ja-JP", es: "es-ES", zh: "zh-CN", ar: "ar-SA", ur: "ur-PK" };
 

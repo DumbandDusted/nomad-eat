@@ -5,6 +5,7 @@ import yemeniAsset from "@/assets/yemeni-breakfast-menu.png.asset.json";
 import urduAsset from "@/assets/urdu-spiral-menu.jpg.asset.json";
 import type { DecodedDish } from "./data";
 import type { MenuDef } from "./menus";
+import { section } from "./headings";
 
 const d = (id: string, page: number, localName: string, romanized: string, englishName: string, priceText: string, x: number, y: number, w: number, h: number): DecodedDish =>
   ({ id, page, localName, romanized, englishName, priceText, box: { x, y, w, h } });
@@ -29,6 +30,8 @@ const SOHAG: DecodedDish[] = [
   sf("hotdog", "فطير هوت دوج", "fiṭīr hot dog", "Hot Dog Feteer", 27, 5),
   sf("pastrami", "فطير بسطرمة", "fiṭīr basṭirma", "Pastrami Feteer", 22, 6),
   sf("mixfeteer", "فطير مكس جبن", "fiṭīr miks gibna", "Mixed Cheese Feteer", 30, 7),
+  section(0, "فطائر", "Feteer", 60, 140, 82, 30),
+  section(0, "بيتزا إيطالي", "Italian Pizza", 215, 142, 122, 32),
 ];
 
 // Manakish Bakery — 640x960, navy board, two columns
@@ -52,6 +55,9 @@ const MANAKISH: DecodedDish[] = [
   mr("fatayer", "فطاير 10 قطع", "faṭāyer ʿashr qiṭaʿ", "Fatayer (10 pcs)", 250, 660),
   mr("sambousek", "سمبوسة لحمة و جبنة 10 قطع", "sambūsa laḥme w jibne", "Meat & Cheese Sambousek (10)", 250, 683),
   mr("minipizza", "ميني بيتزا 10 قطع", "mini pītza ʿashr qiṭaʿ", "Mini Pizza (10 pcs)", 250, 708),
+  section(0, "الغذاء", "Lunch", 148, 340, 82, 28),
+  section(0, "حلو", "Sweets", 148, 513, 64, 26),
+  section(0, "المعجنات", "Pastries", 365, 450, 92, 28),
 ];
 
 // Gulf family kitchen — 347x450, small dense print
@@ -89,6 +95,7 @@ const YEMENI: DecodedDish[] = [
   y("foul", 1, "فول", "fūl", "Foul", 310, 770, 64),
   y("bread", 1, "خبز عربي", "khubz ʿarabi", "Arabian Bread", 323, 910, 154),
   y("rashosh", 1, "رشوش", "rashūsh", "Rashosh", 323, 1071, 104),
+  section(0, "قائمة الأفطار", "Breakfast Menu", 70, 65, 390, 40),
 ];
 
 // Urdu spiral menu — the two-page spread cut into two separate pages stacked (815x1180 each).
@@ -141,6 +148,16 @@ const URDU: DecodedDish[] = [
   R("beefkarahi", "بیف کڑاہی بون لیس", "beef kaṛāhi boneless", "Boneless Beef Karahi", 1400, 1625, 1752, 950),
   R("pulao", "کابلی پلاؤ فی پلیٹ", "kābuli pulāo", "Kabuli Pulao", 300, 1640, 1752, 1120),
   R("sabzi", "سبزی فی پلیٹ", "sabzi fi plate", "Vegetables", 120, 1655, 1752, 1210),
+  section(0, "سپیشل ڈشز", "Special Dishes", 112, 94, 218, 26),
+  section(0, "ڈرنکس", "Beverages", 112, 448, 224, 26),
+  section(0, "ناشتہ", "Breakfast", 507, 92, 224, 26),
+  section(0, "ایڈ آنز", "Add-ons", 507, 545, 224, 26),
+  section(0, "ڈیزرٹ", "Dessert", 507, 822, 224, 26),
+  section(1, "چکن", "Chicken", 112, 1271, 224, 26),
+  section(1, "مٹن", "Mutton", 507, 1278, 212, 26),
+  section(1, "باربی کیو", "BBQ", 112, 1750, 224, 26),
+  section(1, "بیف", "Beef", 507, 1952, 212, 26),
+  section(1, "مچھلی", "Fish", 112, 2128, 218, 26),
 ];
 
 export const MORE_MENUS: MenuDef[] = [

@@ -43,3 +43,4 @@ use the editor.
 - Menu section titles live in `MenuDef.headings`; they render translated but are never selectable or ordered. Why: headings help reading, not ordering.
 - Order totals and the allergy phrase come from `src/nomayd/order.ts` (`orderTotal`, `allergySegment`). Why: one place for price maths and safety wording.
 - Default theme is light; dark only when chosen. Why: OS dark mode made the bistro look unexpected.
+- Section titles arrive as decoder entries with no price; `splitEntries` in `src/nomayd/headings.ts` moves them into `headings` (explicit `kind` wins over the word list). Why: the backend reports all text blocks and the UI decides what is orderable.

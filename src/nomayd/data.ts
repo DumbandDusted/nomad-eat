@@ -77,6 +77,9 @@ export const DEMO_DISHES: DecodedDish[] = [
   d("cheese", 1, "チーズ", "chīzu", "Cheese", "¥128", 388, 1578, 64, 22),
   d("kimchi", 1, "キムチ", "kimuchi", "Kimchi", "¥128", 786, 1578, 66, 22),
   d("miso", 1, "味噌汁", "misoshiru", "Miso Soup", "¥78", 922, 1550, 62, 36),
+  // Section titles the decoder reads; the menu pipeline turns these into non-clickable headings.
+  d("h-meal", 0, "から揚げ定食・丼", "karaage teishoku・don", "Fried Chicken Meal & Bowl", "", 60, 775, 460, 50),
+  d("h-side", 1, "サイドメニュー", "saido menyū", "Side orders", "", 20, 1548, 82, 50),
 ];
 
 const COUNTERS = ["", "ひとつ", "ふたつ", "みっつ", "よっつ", "いつつ"];
