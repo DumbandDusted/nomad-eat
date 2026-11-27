@@ -25,6 +25,8 @@ export interface MenuDef {
   /** What the translated overlay shows on each dish. */
   overlay: "english" | "local";
   note: string;
+  /** Exact look the decoder sampled for the whole menu; per-dish `visual` wins. */
+  visual?: import("./visual").VisualProfile;
 }
 
 const d = (id: string, page: number, localName: string, romanized: string, englishName: string, priceText: string, x: number, y: number, w: number, h: number): DecodedDish =>
@@ -121,7 +123,51 @@ const BASE_MENUS: MenuDef[] = [
   ...MORE_MENUS,
 ];
 
-export const MENUS: MenuDef[] = BASE_MENUS.map(orientPages);
+type Extra = Partial<Pick<DecodedDish, "variants" | "confidence" | "allergens" | "dietaryTags" | "spiceLevel">>;
+const v = (id: string, label: string, localLabel: string, localName: string, romanized: string, englishName: string, priceText: string) => ({ id, label, localLabel, localName, romanized, englishName, priceText });
+
+/** Decoder extras per menu/dish: options with their own prices, allergens, spice, confidence. */
+const EXTRAS: Record<string, Record<string, Extra>> = {
+  tokyo: {
+    oyako: { allergens: ["egg", "soy", "gluten"], variants: [
+      v("reg", "Regular", "並盛", "親子丼並盛", "oyakodon namimori", "Oyako Bowl · Regular", "¥498"),
+      v("big", "Large", "大盛", "親子丼大盛", "oyakodon ōmori", "Oyako Bowl · Large", "¥598"),
+      v("xl", "Extra large", "特盛", "親子丼特盛", "oyakodon tokumori", "Oyako Bowl · Extra large", "¥698"),
+    ] },
+    kimchiset: { spiceLevel: 2 },
+  },
+  sichuan: {
+    wushan: { spiceLevel: 3, allergens: ["fish"], variants: [
+      v("caoyu", "Grass carp", "草鱼", "巫山烤草鱼", "wūshān kǎo cǎoyú", "Wushan Grilled Grass Carp", "50元"),
+      v("luyu", "Sea bass", "鲈鱼", "巫山烤鲈鱼", "wūshān kǎo lúyú", "Wushan Grilled Sea Bass", "68元"),
+      v("jiangtuan", "Catfish", "江团", "巫山烤江团", "wūshān kǎo jiāngtuán", "Wushan Grilled Catfish", "88元"),
+    ] },
+    xianglayu: { spiceLevel: 3, allergens: ["fish"] }, kaoxia: { allergens: ["shellfish"], spiceLevel: 2 }, penpenxia: { allergens: ["shellfish"], spiceLevel: 3 },
+    laziji: { spiceLevel: 3 }, shuizhuyu: { spiceLevel: 3, allergens: ["fish"] }, shuizhuniurou: { spiceLevel: 3 }, koushuiji: { spiceLevel: 2, allergens: ["peanuts", "sesame"] },
+    pidan: { allergens: ["egg", "soy"], dietaryTags: ["vegetarian"] }, paihuanggua: { dietaryTags: ["vegan"], allergens: ["sesame"] }, jiachang: { allergens: ["soy"] },
+  },
+  bodega: {
+    sopa: { allergens: ["shellfish", "fish"] }, gazpacho: { dietaryTags: ["vegan"] }, tortilla: { allergens: ["egg"], dietaryTags: ["vegetarian"] },
+    paellam: { allergens: ["shellfish"], dietaryTags: ["pescatarian"] }, paellav: { dietaryTags: ["vegan"] }, lubina: { allergens: ["fish"], dietaryTags: ["pescatarian"] },
+    pollo: { allergens: ["tree nuts"] }, natillas: { allergens: ["dairy", "egg"] }, helado: { allergens: ["dairy"] },
+  },
+  sohag: {
+    margherita: { variants: [
+      v("s", "Small", "صغير", "بيتزا مارجريتا صغير", "bītza margarīta ṣughayyar", "Margherita Pizza · Small", "55 EGP"),
+      v("m", "Medium", "وسط", "بيتزا مارجريتا وسط", "bītza margarīta wasaṭ", "Margherita Pizza · Medium", "70 EGP"),
+      v("l", "Large", "كبير", "بيتزا مارجريتا كبير", "bītza margarīta kibīr", "Margherita Pizza · Large", "90 EGP"),
+    ], allergens: ["dairy", "gluten"], dietaryTags: ["vegetarian"] },
+    shrimp: { allergens: ["shellfish", "gluten", "dairy"] },
+  },
+};
+
+function enrich(m: MenuDef): MenuDef {
+  const ex = EXTRAS[m.id];
+  if (m.id === "gulf") return { ...m, dishes: m.dishes.map((x, i) => (i % 3 === 1 ? { ...x, confidence: 0.55 } : x)) };
+  return ex ? { ...m, dishes: m.dishes.map((x) => ({ ...x, ...ex[x.id] })) } : m;
+}
+
+export const MENUS: MenuDef[] = BASE_MENUS.map(orientPages).map(enrich);
 
 export const VOICE: Record<Lang, string> = { ja: "ja-JP", es: "es-ES", zh: "zh-CN", ar: "ar-SA", ur: "ur-PK" };
 

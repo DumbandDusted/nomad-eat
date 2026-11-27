@@ -182,6 +182,20 @@
   --border: oklch(0.88 0.02 80); --input: oklch(0.88 0.02 80); --ring: oklch(0.76 0.07 75);
   --shadow-soft: 0 20px 40px -22px oklch(0.27 0.03 160 / 0.5);
 }
+/* Paris after dark: candle-lit bistro, same brass and green family. */
+[data-style="paris"].dark {
+  --background: oklch(0.19 0.015 160); --foreground: oklch(0.93 0.025 85);
+  --card: oklch(0.24 0.018 160); --card-foreground: oklch(0.93 0.025 85);
+  --popover: oklch(0.24 0.018 160); --popover-foreground: oklch(0.93 0.025 85);
+  --primary: oklch(0.8 0.08 80); --primary-deep: oklch(0.7 0.08 75); --primary-foreground: oklch(0.2 0.02 160);
+  --secondary: oklch(0.29 0.02 160); --secondary-foreground: oklch(0.9 0.02 85);
+  --muted: oklch(0.27 0.015 160); --muted-foreground: oklch(0.72 0.02 85);
+  --accent: oklch(0.62 0.07 75); --accent-foreground: oklch(0.85 0.06 80);
+  --border: oklch(0.33 0.02 160); --input: oklch(0.33 0.02 160);
+  --shadow-soft: 0 20px 40px -22px oklch(0 0 0 / 0.7);
+}
+[data-style="paris"].hc { --muted-foreground: var(--foreground); --border: var(--foreground); }
+
 [data-style="midnight"] {
   --style-display: "Outfit", sans-serif; --style-sans: "Outfit";
   --radius: 1.25rem;
@@ -213,7 +227,7 @@
 
 /* Per-menu visual identity for the translated overlay (keeps each menu's own look) */
 .ident-tokyo { --ov-bg: oklch(0.99 0.005 90 / 0.96); --ov-fg: oklch(0.27 0.08 270); --ov-sel-bg: oklch(0.62 0.17 40); --ov-sel-fg: oklch(0.99 0 0); --ov-font: "Manrope", sans-serif; --ov-weight: 800; --ov-case: none; --ov-style: normal; --ov-radius: 0.35em; }
-.ident-bodega { --ov-bg: oklch(0.99 0.003 90 / 0.97); --ov-fg: oklch(0.22 0.01 250); --ov-sel-bg: oklch(0.58 0.09 215); --ov-sel-fg: oklch(0.99 0 0); --ov-font: "Outfit", Arial, sans-serif; --ov-weight: 600; --ov-case: none; --ov-style: italic; --ov-radius: 0.2em; }
+.ident-bodega { --ov-bg: oklch(0.935 0.03 85); --ov-fg: oklch(0.3 0.03 60); --ov-feather: 1; --ov-sel-bg: oklch(0.58 0.09 215); --ov-sel-fg: oklch(0.99 0 0); --ov-font: "Outfit", Arial, sans-serif; --ov-weight: 600; --ov-case: none; --ov-style: italic; --ov-radius: 0.2em; }
 .ident-tapas { --ov-bg: oklch(0.2 0.005 60 / 0.97); --ov-fg: oklch(0.96 0.02 70); --ov-sel-bg: oklch(0.7 0.16 25); --ov-sel-fg: oklch(0.18 0.01 40); --ov-font: "Outfit", sans-serif; --ov-weight: 800; --ov-case: uppercase; --ov-style: normal; --ov-radius: 0.25em; }
 .ident-sichuan { --ov-bg: oklch(0.8 0.14 70 / 0.97); --ov-fg: oklch(0.28 0.04 50); --ov-sel-bg: oklch(0.55 0.21 28); --ov-sel-fg: oklch(0.97 0.03 85); --ov-font: "Shippori Mincho", serif; --ov-weight: 700; --ov-case: none; --ov-style: normal; --ov-radius: 0.2em; }
 
@@ -226,6 +240,8 @@
 @utility overlay-pill {
   background: var(--ov-bg); color: var(--ov-fg); font-family: var(--ov-font); font-weight: var(--ov-weight);
   text-transform: var(--ov-case); font-style: var(--ov-style); border-radius: var(--ov-radius);
+  /* Feathered edge: the mask fades into the paper instead of reading as a sticker. */
+  box-shadow: 0 0 0.35em 0.25em color-mix(in oklab, var(--ov-bg) calc(var(--ov-feather, 0) * 100%), transparent);
   &[aria-pressed="true"] { background: var(--ov-sel-bg); color: var(--ov-sel-fg); }
 }
 

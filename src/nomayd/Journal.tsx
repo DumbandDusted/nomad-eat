@@ -1,8 +1,9 @@
 import { AnimatePresence, motion, useMotionValue, useTransform } from "framer-motion";
-import { BookOpen, Camera, ChevronRight, Languages, RotateCcw, Trash2, UtensilsCrossed } from "lucide-react";
-import { useState } from "react";
+import { BookOpen, Camera, Settings as Gear, ChevronRight, Languages, RotateCcw, Trash2, UtensilsCrossed } from "lucide-react";
+
 import { priceRange, type MenuDef } from "./menus";
 import { feel } from "./sound";
+import { NetBadge } from "./Extras";
 
 export interface MenuMeta { opened?: number; lastOrder?: number }
 
@@ -15,15 +16,15 @@ function ago(t?: number) {
   return h < 24 ? `Opened ${h} h ago` : `Opened ${Math.round(h / 24)} d ago`;
 }
 
-export function Journal(p: { menus: MenuDef[]; meta: Record<string, MenuMeta>; hidden: number; onOpen: (m: MenuDef) => void; onDelete: (id: string) => void; onRestore: () => void; onReplay: () => void }) {
-  const [note, setNote] = useState(false);
+export function Journal(p: { menus: MenuDef[]; meta: Record<string, MenuMeta>; hidden: number; onOpen: (m: MenuDef) => void; onDelete: (id: string) => void; onRestore: () => void; onReplay: () => void; onSettings: () => void; onScan: () => void; onPhrases: () => void }) {
   const dishes = p.menus.reduce((a, m) => a + m.dishes.length, 0);
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-10">
       <header className="px-6 pt-[max(env(safe-area-inset-top),1rem)]">
         <div className="flex h-9 items-center pr-11">
           <span className="font-display text-2xl italic">Nomayd</span>
-          <button onClick={() => { feel.tap(); p.onReplay(); }} className="ml-auto flex items-center gap-1 text-xs font-medium text-muted-foreground"><BookOpen className="h-3.5 w-3.5" />Replay tour</button>
+          <NetBadge className="ml-3" />
+          <button aria-label="Settings" onClick={p.onSettings} className="ml-auto grid h-9 w-9 place-items-center rounded-full border border-border bg-card shadow-sm active:scale-90 transition"><Gear className="h-4 w-4" /></button>
         </div>
         <p className="mt-8 text-[11px] font-semibold uppercase tracking-[0.3em] text-accent-foreground/80">Le journal</p>
         <h1 className="mt-1 font-display text-[2.6rem] leading-[1.02]">Your dining<br />journal</h1>
@@ -46,16 +47,13 @@ export function Journal(p: { menus: MenuDef[]; meta: Record<string, MenuMeta>; h
       )}
 
       <div className="mt-6 px-4">
-        <button onClick={() => { feel.tap(); setNote(true); }} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-accent py-4 font-semibold text-foreground active:scale-[0.98] transition">
-          <Camera className="h-5 w-5" />Scan a new menu
-        </button>
-        <AnimatePresence>
-          {note && (
-            <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-3 rounded-2xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">
-              Live scanning runs on the phone's camera in the Android app. Open a saved menu here to try the full flow.
-            </motion.p>
-          )}
-        </AnimatePresence>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+          <button onClick={p.onScan} className="flex items-center justify-center gap-2 rounded-2xl bg-primary py-4 font-semibold text-primary-foreground shadow-soft active:scale-[0.98] transition">
+            <Camera className="h-5 w-5" />Scan a new menu
+          </button>
+          <button onClick={p.onPhrases} aria-label="Phrasebook" className="flex items-center gap-2 rounded-2xl border border-dashed border-accent px-4 font-semibold active:scale-[0.98] transition"><BookOpen className="h-5 w-5" />Phrases</button>
+        </div>
+        <button onClick={() => { feel.tap(); p.onReplay(); }} className="mx-auto mt-4 flex items-center gap-1 text-xs font-medium text-muted-foreground">Replay tour</button>
       </div>
     </div>
   );

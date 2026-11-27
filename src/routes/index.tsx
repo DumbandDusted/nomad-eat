@@ -1,8 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Check, Minus, Plus, RotateCcw, Square, Volume2, X } from "lucide-react";
+import { AnimatePresence, motion, type MotionStyle } from "framer-motion";
+import { AlertTriangle, ArrowLeft, BookOpen, Check, Flame, Layers, LayoutList, Maximize2, Mic, Minus, Plus, RotateCcw, Square, Volume2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { haptic, type DecodedDish, type Segment } from "@/nomayd/data";
+import { cartKey, haptic, resolveKey, type DecodedDish, type Segment } from "@/nomayd/data";
+import { profileVars, sampleProfile, type VisualProfile } from "@/nomayd/visual";
+import { getSettings, setSettings, useSettings, type Settings } from "@/nomayd/settings";
+import { ListenScreen, NetBadge, Phrasebook, ScanScreen, ShowToWaiter } from "@/nomayd/Extras";
+import { SettingsScreen } from "@/nomayd/Settings";
 import { MENUS, VOICE, composeFor, type Lang, type MenuDef } from "@/nomayd/menus";
 import { feel } from "@/nomayd/sound";
 import { MuteToggle } from "@/nomayd/MuteToggle";
@@ -23,7 +27,8 @@ export const Route = createFileRoute("/")({
   component: App,
 });
 
-type Screen = "boot" | "onboarding" | "home" | "menu" | "order" | "speak";
+type Screen = "boot" | "onboarding" | "home" | "menu" | "order" | "speak" | "settings" | "phrases" | "scan" | "listen";
+type Item = { dish: DecodedDish; qty: number };
 type Cart = Record<string, number>;
 const spring = { type: "spring", stiffness: 420, damping: 32 } as const;
 const K_ONB = "nomayd-onboarded", K_META = "nomayd-journal", K_HIDE = "nomayd-hidden";
@@ -42,6 +47,19 @@ function App() {
   const [picker, setPicker] = useState(false);
   const [meta, setMeta] = useState<Record<string, MenuMeta>>({});
   const [hidden, setHidden] = useState<string[]>([]);
+  const [speakItems, setSpeakItems] = useState<Item[]>([]);
+  const [variantFor, setVariantFor] = useState<DecodedDish | null>(null);
+  const [show, setShow] = useState<{ text: string; sub: string } | null>(null);
+  const [back, setBack] = useState<Screen>("home");
+  const settings = useSettings();
+
+  useEffect(() => {
+    const h = document.documentElement;
+    const dark = settings.theme === "dark" || (settings.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    h.classList.toggle("dark", dark);
+    h.classList.toggle("hc", settings.contrast);
+    h.style.fontSize = `${settings.fontScale * 100}%`;
+  }, [settings.theme, settings.contrast, settings.fontScale]);
 
   useEffect(() => {
     setMeta(readJSON(K_META, {}));
@@ -54,24 +72,38 @@ function App() {
   const menu = MENUS.find((m) => m.id === menuId) ?? MENUS[0]!;
   const cart = carts[menu.id] ?? {};
   const byId = useMemo(() => Object.fromEntries(menu.dishes.map((d) => [d.id, d])), [menu]);
-  const cartItems = Object.entries(cart).filter(([id, q]) => q > 0 && byId[id]).map(([id, qty]) => ({ dish: byId[id]!, qty }));
+  const cartItems: Item[] = Object.entries(cart).flatMap(([k, qty]) => { const dish = qty > 0 ? resolveKey(byId, k) : undefined; return dish ? [{ dish, qty }] : []; });
   const cartCount = cartItems.reduce((a, b) => a + b.qty, 0);
   const setCart = (f: (c: Cart) => Cart) => setCarts((all) => ({ ...all, [menu.id]: f(all[menu.id] ?? {}) }));
   const setQty = (id: string, q: number) => { setCart((c) => ({ ...c, [id]: Math.max(0, q) })); };
 
   const addSelection = () => {
-    const picked = selected.map((id) => byId[id]).filter((d): d is DecodedDish => !!d);
+    const picked = selected.map((k) => resolveKey(byId, k)).filter((d): d is DecodedDish => !!d);
     setCart((c) => { const n = { ...c }; picked.forEach((d) => { n[d.id] = (n[d.id] ?? 0) + 1; }); return n; });
     setSelected([]);
     return picked;
+  };
+  const toggleDish = (d: DecodedDish) => {
+    const keys = selected.filter((k) => k === d.id || k.startsWith(`${d.id}|`));
+    if (keys.length) { feel.deselect(); setSelected((s) => s.filter((k) => !keys.includes(k))); return; }
+    if (d.variants?.length) { feel.tap(); setVariantFor(d); return; }
+    feel.select(); setSelected((s) => [...s, d.id]);
   };
   const onFabTap = () => {
     if (selected.length === 0 && cartItems.length === 0) { haptic([20, 40, 20]); return; }
     feel.select();
     setSheet(addSelection());
   };
-  const speakNow = () => { saveMeta(menu.id, { lastOrder: cartCount || selected.length }); setScreen("speak"); };
-  const onFabHold = () => { feel.done(); addSelection(); setSheet(null); speakNow(); };
+  /** Items are passed straight to the speak screen so a hold never waits on the cart update. */
+  const speakNow = (items: Item[]) => { saveMeta(menu.id, { lastOrder: items.reduce((a, b) => a + b.qty, 0) }); setSpeakItems(items); setScreen("speak"); };
+  const onFabHold = () => {
+    feel.done();
+    const merged = new Map(cartItems.map((i) => [i.dish.id, { ...i }]));
+    addSelection().forEach((d) => { const m = merged.get(d.id); if (m) m.qty += 1; else merged.set(d.id, { dish: d, qty: 1 }); });
+    setSheet(null);
+    speakNow([...merged.values()]);
+  };
+  const go = (to: Screen) => { setBack(screen); setScreen(to); };
   const finishOnboarding = () => { localStorage.setItem(K_ONB, "1"); setScreen("home"); };
 
   return (
@@ -89,6 +121,9 @@ function App() {
               onDelete={(id) => saveHidden([...hidden, id])}
               onRestore={() => saveHidden([])}
               onReplay={() => setScreen("onboarding")}
+              onSettings={() => { feel.tap(); go("settings"); }}
+              onScan={() => { feel.tap(); go("scan"); }}
+              onPhrases={() => { feel.tap(); go("phrases"); }}
             />
           </Slide>
         )}
@@ -100,7 +135,7 @@ function App() {
               setPage={(n) => { feel.page(); setPage(n); }}
               selected={selected}
               cartCount={cartCount}
-              toggle={(id) => { const on = selected.includes(id); (on ? feel.deselect : feel.select)(); setSelected((s) => (on ? s.filter((x) => x !== id) : [...s, id])); }}
+              toggle={toggleDish}
               onBack={() => setScreen("home")}
               onTap={onFabTap}
               onHold={onFabHold}
@@ -109,14 +144,18 @@ function App() {
         )}
         {screen === "order" && (
           <Slide key="order">
-            <OrderScreen items={cartItems} setQty={setQty} onBack={() => setScreen("menu")} onMore={() => { feel.tap(); setPicker(true); }} onSpeak={() => { feel.done(); speakNow(); }} />
+            <OrderScreen items={cartItems} setQty={setQty} onBack={() => setScreen("menu")} onMore={() => { feel.tap(); setPicker(true); }} onSpeak={() => { feel.done(); speakNow(cartItems); }} onPhrases={() => { feel.tap(); go("phrases"); }} />
           </Slide>
         )}
         {screen === "speak" && (
           <Slide key="speak">
-            <SpeakScreen segments={composeFor(menu.lang, cartItems)} lang={menu.lang} onClose={() => setScreen("order")} />
+            <SpeakScreen items={speakItems} lang={menu.lang} onClose={() => setScreen(cartItems.length ? "order" : "menu")} onListen={() => go("listen")} onShow={(text, sub) => setShow({ text, sub })} />
           </Slide>
         )}
+        {screen === "settings" && <Slide key="settings"><SettingsScreen onBack={() => setScreen(back === "settings" ? "home" : back)} onReplay={() => setScreen("onboarding")} onClearHistory={() => saveHidden(MENUS.map((m) => m.id))} /></Slide>}
+        {screen === "phrases" && <Slide key="phrases"><Phrasebook lang={menu.lang} onBack={() => setScreen(back)} onShow={(text, sub) => setShow({ text, sub })} /></Slide>}
+        {screen === "scan" && <Slide key="scan"><ScanScreen onBack={() => setScreen("home")} onDemo={() => { setMenuId("tokyo"); setPage(0); setSelected([]); setScreen("menu"); }} /></Slide>}
+        {screen === "listen" && <Slide key="listen"><ListenScreen lang={menu.lang} onBack={() => setScreen("speak")} onShow={(text, sub) => setShow({ text, sub })} /></Slide>}
       </AnimatePresence>
 
       <AddedSheet
@@ -128,6 +167,8 @@ function App() {
       />
       <PickerSheet open={picker} menu={menu} cart={cart} setQty={setQty} onClose={() => setPicker(false)}
         onDone={() => { setPicker(false); feel.done(); setScreen("order"); }} />
+      <VariantSheet dish={variantFor} onClose={() => setVariantFor(null)} onPick={(vid) => { if (variantFor) { feel.select(); setSelected((s) => [...s, cartKey(variantFor.id, vid)]); } setVariantFor(null); }} />
+      <ShowToWaiter text={show?.text ?? null} sub={show?.sub ?? ""} onClose={() => setShow(null)} />
     </div>
   );
 }
@@ -141,58 +182,90 @@ function Slide({ children }: { children: React.ReactNode }) {
 }
 
 /* ---------------- Menu ---------------- */
-function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => void; selected: string[]; cartCount: number; toggle: (id: string) => void; onBack: () => void; onTap: () => void; onHold: () => void }) {
+const isOn = (selected: string[], id: string) => selected.some((k) => k === id || k.startsWith(`${id}|`));
+
+function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => void; selected: string[]; cartCount: number; toggle: (d: DecodedDish) => void; onBack: () => void; onTap: () => void; onHold: () => void }) {
   const [after, setAfter] = useState(true);
+  const [view, setView] = useState<"overlay" | "list">("overlay");
+  const settings = useSettings();
   const { menu } = p;
   const pg = menu.pages[p.page] ?? menu.pages[0]!;
   const dishes = menu.dishes.filter((d) => d.page === p.page);
   const cropH = pg.y1 - pg.y0;
   const multi = menu.pages.length > 1;
+  const img = useRef<HTMLImageElement>(null);
+  const [sampled, setSampled] = useState<Record<string, VisualProfile>>({});
+  const sample = () => {
+    const el = img.current;
+    if (!el || !settings.autoMatch || menu.visual) return;
+    const out: Record<string, VisualProfile> = {};
+    for (const d of dishes) { if (d.visual) continue; const v = sampleProfile(el, d.box); if (!v) return; out[d.id] = v; }
+    setSampled(out);
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 pb-2 pr-14 pt-[max(env(safe-area-inset-top),0.75rem)]">
+      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 pb-2 pr-14 pt-[max(env(safe-area-inset-top),0.75rem)]">
         <IconBtn onClick={p.onBack} label="Back to journal"><ArrowLeft className="h-5 w-5" /></IconBtn>
         <div className="min-w-0">
           <p className="truncate font-display text-xl leading-tight">{menu.name}</p>
-          <p className="truncate text-xs text-muted-foreground">{pg.label}{multi ? ` · page ${p.page + 1} of ${menu.pages.length}` : ""}</p>
+          <p className="truncate text-xs text-muted-foreground">{view === "list" ? `All ${menu.dishes.length} dishes` : `${pg.label}${multi ? ` · page ${p.page + 1} of ${menu.pages.length}` : ""}`}</p>
         </div>
+        <NetBadge />
       </header>
-      <div className="px-4 pb-3">
-        <div role="group" aria-label="Before and after" className="relative grid grid-cols-2 rounded-full border border-border bg-secondary p-1 text-sm font-semibold">
-          {([false, true] as const).map((v) => (
-            <button key={String(v)} aria-pressed={after === v} onClick={() => { if (after !== v) { feel.toggle(); setAfter(v); } }} className="relative rounded-full py-2">
-              {after === v && <motion.span layoutId="ba" className="absolute inset-0 rounded-full bg-primary shadow-sm" transition={spring} />}
-              <span className={`relative ${after === v ? "text-primary-foreground" : "text-muted-foreground"}`}>{v ? "After · English" : "Before · Original"}</span>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 px-4 pb-3">
+        <div role="group" aria-label="View" className="relative flex rounded-full bg-secondary p-1">
+          {(["overlay", "list"] as const).map((v) => (
+            <button key={v} aria-label={v === "overlay" ? "Menu photo view" : "List view"} aria-pressed={view === v} onClick={() => { if (view !== v) { feel.toggle(); setView(v); } }} className="relative grid h-9 w-12 place-items-center rounded-full">
+              {view === v && <motion.span layoutId="view" className="absolute inset-0 rounded-full bg-card shadow-sm" transition={spring} />}
+              <span className="relative">{v === "overlay" ? <Layers className="h-[18px] w-[18px]" /> : <LayoutList className="h-[18px] w-[18px]" />}</span>
             </button>
           ))}
         </div>
+        <AnimatePresence initial={false}>
+          {view === "overlay" && (
+            <motion.div key="ba" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} role="group" aria-label="Before and after" className="relative grid grid-cols-2 rounded-full border border-border bg-secondary p-1 text-[13px] font-semibold">
+              {([false, true] as const).map((v) => (
+                <button key={String(v)} aria-pressed={after === v} onClick={() => { if (after !== v) { feel.toggle(); setAfter(v); } }} className="relative rounded-full py-1.5">
+                  {after === v && <motion.span layoutId="ba" className="absolute inset-0 rounded-full bg-primary shadow-sm" transition={spring} />}
+                  <span className={`relative ${after === v ? "text-primary-foreground" : "text-muted-foreground"}`}>{v ? "After" : "Before"}</span>
+                </button>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-36">
-        <motion.div
-          key={`p${p.page}`}
-          initial={{ opacity: 0, rotateY: 8 }} animate={{ opacity: 1, rotateY: 0 }} transition={{ duration: 0.4 }}
-          drag={multi ? "x" : false} dragConstraints={{ left: 0, right: 0 }} dragElastic={0.2}
-          onDragEnd={(_, i) => { if (i.offset.x < -70 && p.page < menu.pages.length - 1) p.setPage(p.page + 1); else if (i.offset.x > 70 && p.page > 0) p.setPage(p.page - 1); }}
-          className={`ident-${menu.identity} relative overflow-hidden rounded-3xl border border-border shadow-soft`}
-          style={{ aspectRatio: `${menu.w} / ${cropH}`, containerType: "inline-size" }}
-        >
-          <img src={menu.image} alt={`${menu.name} menu, ${pg.label}`} className="pointer-events-none absolute left-0 w-full max-w-none select-none" style={{ top: `${(-pg.y0 / cropH) * 100}%` }} draggable={false} />
-          <AnimatePresence>
-            {after && dishes.map((d, i) => <OverlayPill key={d.id} menu={menu} dish={d} y0={pg.y0} cropH={cropH} index={i} on={p.selected.includes(d.id)} onClick={() => p.toggle(d.id)} />)}
-          </AnimatePresence>
-        </motion.div>
-        {multi && (
-          <div className="mt-3 flex items-center justify-center gap-2">
-            {menu.pages.map((_, i) => (
-              <button key={i} aria-label={`Page ${i + 1}`} onClick={() => { if (i !== p.page) p.setPage(i); }} className={`h-1.5 rounded-full transition-all ${i === p.page ? "w-6 bg-primary" : "w-1.5 bg-border"}`} />
-            ))}
-          </div>
+        {view === "list" ? (
+          <DishList menu={menu} selected={p.selected} toggle={p.toggle} settings={settings} />
+        ) : (
+          <>
+            <motion.div
+              key={`p${p.page}`}
+              initial={{ opacity: 0, rotateY: 8 }} animate={{ opacity: 1, rotateY: 0 }} transition={{ duration: 0.4 }}
+              drag={multi ? "x" : false} dragConstraints={{ left: 0, right: 0 }} dragElastic={0.2}
+              onDragEnd={(_, i) => { if (i.offset.x < -70 && p.page < menu.pages.length - 1) p.setPage(p.page + 1); else if (i.offset.x > 70 && p.page > 0) p.setPage(p.page - 1); }}
+              className={`ident-${menu.identity} relative overflow-hidden rounded-3xl border border-border shadow-soft`}
+              style={{ aspectRatio: `${menu.w} / ${cropH}`, containerType: "inline-size", ...profileVars(menu.visual) } as MotionStyle}
+            >
+              <img ref={img} src={menu.image} crossOrigin="anonymous" onLoad={sample} alt={`${menu.name} menu, ${pg.label}`} className="pointer-events-none absolute left-0 w-full max-w-none select-none" style={{ top: `${(-pg.y0 / cropH) * 100}%` }} draggable={false} />
+              <AnimatePresence>
+                {after && dishes.map((d, i) => <OverlayPill key={d.id} menu={menu} dish={d} visual={d.visual ?? sampled[d.id]} y0={pg.y0} cropH={cropH} index={i} on={isOn(p.selected, d.id)} onClick={() => p.toggle(d)} />)}
+              </AnimatePresence>
+            </motion.div>
+            {multi && (
+              <div className="mt-3 flex items-center justify-center gap-2">
+                {menu.pages.map((_, i) => (
+                  <button key={i} aria-label={`Page ${i + 1}`} onClick={() => { if (i !== p.page) p.setPage(i); }} className={`h-1.5 rounded-full transition-all ${i === p.page ? "w-6 bg-primary" : "w-1.5 bg-border"}`} />
+                ))}
+              </div>
+            )}
+          </>
         )}
-        <Picks dishes={p.selected.map((id) => menu.dishes.find((d) => d.id === id)).filter((d): d is DecodedDish => !!d)} />
+        <Picks dishes={p.selected.map((k) => resolveKey(Object.fromEntries(menu.dishes.map((d) => [d.id, d])), k)).filter((d): d is DecodedDish => !!d)} />
         <p className="mt-4 text-center text-sm text-muted-foreground">
-          {!after ? "Switch to After to tap dishes." : p.selected.length ? `${p.selected.length} selected · tap the button to add` : multi ? "Tap each dish you want. Swipe the menu to turn the page." : "Tap each dish you want. Hold the button to order instantly."}
+          {view === "overlay" && !after ? "Switch to After to tap dishes." : p.selected.length ? `${p.selected.length} selected · tap the button to add, hold to order now` : multi && view === "overlay" ? "Tap each dish you want. Swipe the menu to turn the page." : "Tap each dish you want. Hold the button to order instantly."}
         </p>
       </div>
 
@@ -201,9 +274,67 @@ function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => vo
   );
 }
 
-function OverlayPill({ menu, dish, y0, cropH, on, onClick, index }: { menu: MenuDef; dish: DecodedDish; y0: number; cropH: number; on: boolean; onClick: () => void; index: number }) {
+/** Dish warnings from the user's allergens, diet and spice tolerance. */
+function warnings(d: DecodedDish, s: Settings): string[] {
+  const w = (d.allergens ?? []).filter((a) => s.allergens.includes(a)).map((a) => `Contains ${a}`);
+  if ((d.spiceLevel ?? 0) > s.spice) w.push("Hotter than you like");
+  return w;
+}
+
+/** Every dish on every page, with original script, English, price and options. */
+function DishList({ menu, selected, toggle, settings }: { menu: MenuDef; selected: string[]; toggle: (d: DecodedDish) => void; settings: Settings }) {
+  const diet = settings.diet;
+  return (
+    <div>
+      {menu.pages.map((pg, pi) => {
+        const list = menu.dishes.filter((d) => d.page === pi && (!diet.length || diet.some((t) => d.dietaryTags?.includes(t)) || !d.dietaryTags));
+        if (!list.length) return null;
+        return (
+          <section key={pi} className="mb-4">
+            <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{pg.label}</p>
+            <ul className="flex flex-col gap-2">
+              {list.map((d, i) => {
+                const on = isOn(selected, d.id);
+                const w = warnings(d, settings);
+                const low = (d.confidence ?? 1) < 0.7;
+                const vkeys = selected.filter((k) => k.startsWith(`${d.id}|`)).map((k) => k.split("|")[1]);
+                return (
+                  <motion.li key={d.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.02 }}>
+                    <motion.button layout onClick={() => toggle(d)} aria-pressed={on} animate={{ y: on ? -2 : 0 }}
+                      className={`grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-3xl border p-4 text-left transition-colors ${on ? "border-primary bg-card shadow-soft" : "border-border bg-card"}`}>
+                      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition ${on ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{on && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}</span>
+                      <span className="min-w-0">
+                        <span dir="auto" className="block truncate font-jp text-lg font-bold leading-tight">{menu.overlay === "local" ? d.englishName : d.localName}</span>
+                        {settings.romanization && d.romanized !== d.localName && <span className="block truncate text-xs text-muted-foreground">{d.romanized}</span>}
+                        <span className="mt-0.5 block truncate font-display text-[15px]">{menu.overlay === "local" ? `Say: ${d.localName}` : d.englishName}</span>
+                        {d.variants && <span className="mt-1.5 flex flex-wrap gap-1">{d.variants.map((v) => <span key={v.id} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${vkeys.includes(v.id) ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>{v.label} {v.priceText}</span>)}</span>}
+                        {(w.length > 0 || low) && (
+                          <span className="mt-1.5 flex flex-wrap gap-1">
+                            {w.map((x) => <span key={x} className="inline-flex items-center gap-1 rounded-full bg-destructive/12 px-2 py-0.5 text-[11px] font-semibold text-destructive"><AlertTriangle className="h-3 w-3" />{x}</span>)}
+                            {low && <span className="rounded-full border border-dashed border-accent-foreground/50 px-2 py-0.5 text-[11px] font-semibold text-accent-foreground">Unsure — check with staff</span>}
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block text-sm font-semibold tabular-nums">{d.variants ? `${d.variants.length} options` : d.priceText}</span>
+                        {(d.spiceLevel ?? 0) > 0 && <span className="mt-1 flex justify-end text-destructive">{Array.from({ length: d.spiceLevel ?? 0 }, (_, k) => <Flame key={k} className="h-3 w-3" />)}</span>}
+                      </span>
+                    </motion.button>
+                  </motion.li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function OverlayPill({ menu, dish, visual, y0, cropH, on, onClick, index }: { menu: MenuDef; dish: DecodedDish; visual?: VisualProfile | undefined; y0: number; cropH: number; on: boolean; onClick: () => void; index: number }) {
   const { x, y, w, h } = dish.box;
   const name = menu.overlay === "local" ? dish.localName : dish.englishName;
+  const low = (dish.confidence ?? 1) < 0.7;
   // Tokyo boxes are irregular, so text wraps to fit; the others read as one even line like the print.
   const wrap = menu.identity === "tokyo";
   const lines = wrap && name.length > 14 && w / h < 5.5 ? (w / h < 1.8 ? 3 : 2) : 1;
@@ -214,15 +345,15 @@ function OverlayPill({ menu, dish, y0, cropH, on, onClick, index }: { menu: Menu
     <motion.button
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       aria-pressed={on}
-      aria-label={`${dish.englishName}, ${dish.priceText}`}
+      aria-label={`${dish.englishName}, ${dish.variants ? `${dish.variants.length} options` : dish.priceText}${low ? ", unsure" : ""}`}
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: on ? 1.05 : 1, y: on ? -2 : 0 }}
       exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.15 } }}
       transition={{ ...spring, delay: index * 0.02 }}
-      className={`overlay-pill absolute flex items-center px-[0.2em] ${wrap ? "justify-center text-center" : "justify-start text-left"} leading-[1.05] tracking-tight transition-colors ${on ? "shadow-soft ring-2 ring-card" : "shadow-sm"}`}
-      style={{ left: `${(x / menu.w) * 100}%`, top: `${((y - y0) / cropH) * 100}%`, ...(wrap ? { width: `${(w / menu.w) * 100}%` } : { minWidth: `${(w / menu.w) * 100}%`, whiteSpace: "nowrap" }), height: `${(h / cropH) * 100}%`, fontSize: `${(fs / menu.w) * 100}cqw` }}
+      className={`overlay-pill absolute flex items-center px-[0.2em] ${wrap ? "justify-center text-center" : "justify-start text-left"} leading-[1.05] tracking-tight transition-colors ${on ? "ring-2 ring-card" : ""} ${low ? "underline decoration-dotted underline-offset-2" : ""}`}
+      style={{ ...profileVars(visual), left: `${(x / menu.w) * 100}%`, top: `${((y - y0) / cropH) * 100}%`, ...(wrap ? { width: `${(w / menu.w) * 100}%` } : { minWidth: `${(w / menu.w) * 100}%`, whiteSpace: "nowrap" }), height: `${(h / cropH) * 100}%`, fontSize: `${(fs / menu.w) * 100}cqw` } as MotionStyle}
     >
-      {name}
+      {name}{dish.variants && <span className="ml-[0.3em] opacity-70">▾</span>}
       <AnimatePresence>
         {on && (
           <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={spring} className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-card text-primary shadow">
@@ -246,6 +377,8 @@ function BottomBar({ count, cartCount, onTap, onHold }: { count: number; cartCou
     if (!canHold) return;
     setHolding(true);
     haptic(6);
+    // Unlock speech inside the gesture so the spoken order can start when the hold completes (iOS/Android need this).
+    try { const synth = window.speechSynthesis; if (synth) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); } } catch { /* no speech */ }
     timer.current = window.setTimeout(() => { held.current = true; setHolding(false); onHold(); }, HOLD);
   };
   const up = () => {
@@ -268,6 +401,8 @@ function BottomBar({ count, cartCount, onTap, onHold }: { count: number; cartCou
             onPointerDown={down}
             onPointerUp={up}
             onPointerLeave={cancel}
+            onPointerCancel={cancel}
+            style={{ touchAction: "none" }}
             onContextMenu={(e) => e.preventDefault()}
             whileTap={{ scale: 0.92 }}
             className={`relative grid h-[76px] w-[76px] select-none place-items-center rounded-full ring-[6px] ring-background transition-colors ${canHold ? "bg-primary text-primary-foreground shadow-soft" : "bg-secondary text-muted-foreground"}`}
@@ -347,20 +482,45 @@ function PickerSheet({ open, menu, cart, setQty, onClose, onDone }: { open: bool
           <li key={pi}>
             <p className="mb-1 mt-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{pg.label}</p>
             <ul>
-              {menu.dishes.filter((d) => d.page === pi).map((d) => (
-                <li key={d.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate font-display text-lg leading-tight">{d.englishName}</p>
-                    <p className="truncate text-xs text-muted-foreground">{d.localName} · {d.priceText}</p>
-                  </div>
-                  <Stepper qty={cart[d.id] ?? 0} onChange={(q) => setQty(d.id, q)} label={d.englishName} />
-                </li>
-              ))}
+              {menu.dishes.filter((d) => d.page === pi).flatMap((d) => (d.variants ?? [null]).map((v) => {
+                const k = v ? cartKey(d.id, v.id) : d.id;
+                const en = v ? v.englishName : d.englishName;
+                return (
+                  <li key={k} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-lg leading-tight">{en}</p>
+                      <p className="truncate text-xs text-muted-foreground">{v ? v.localName : d.localName} · {v ? v.priceText : d.priceText}</p>
+                    </div>
+                    <Stepper qty={cart[k] ?? 0} onChange={(q) => setQty(k, q)} label={en} />
+                  </li>
+                );
+              }))}
             </ul>
           </li>
         ))}
       </ul>
       <button onClick={onDone} disabled={total === 0} className="mt-4 shrink-0 rounded-2xl bg-primary py-4 font-semibold text-primary-foreground shadow-soft active:scale-[0.98] transition disabled:opacity-40">Review order</button>
+    </Sheet>
+  );
+}
+
+/** One printed dish, several options with their own price (protein, size). */
+function VariantSheet({ dish, onClose, onPick }: { dish: DecodedDish | null; onClose: () => void; onPick: (variantId: string) => void }) {
+  return (
+    <Sheet open={!!dish} onClose={onClose}>
+      <p className="text-sm font-semibold text-accent-foreground">{dish?.variants?.length} options on the menu</p>
+      <h2 className="mt-1 font-display text-3xl">{dish?.englishName}</h2>
+      <p dir="auto" className="font-jp text-base text-muted-foreground">{dish?.localName}</p>
+      <ul className="mt-4 flex flex-col gap-2">
+        {dish?.variants?.map((v, i) => (
+          <motion.li key={v.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.05 }}>
+            <button onClick={() => onPick(v.id)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl bg-muted px-4 py-3.5 text-left active:scale-[0.98] transition">
+              <span className="min-w-0"><span className="block font-semibold">{v.label}</span><span dir="auto" className="block truncate font-jp text-sm text-muted-foreground">{v.localLabel} · {v.localName}</span></span>
+              <span className="shrink-0 rounded-full bg-card px-3 py-1 text-sm font-bold tabular-nums">{v.priceText}</span>
+            </button>
+          </motion.li>
+        ))}
+      </ul>
     </Sheet>
   );
 }
@@ -376,11 +536,13 @@ function Stepper({ qty, onChange, label }: { qty: number; onChange: (q: number) 
 }
 
 /* ---------------- Order list ---------------- */
-function OrderScreen({ items, setQty, onBack, onMore, onSpeak }: { items: { dish: DecodedDish; qty: number }[]; setQty: (id: string, q: number) => void; onBack: () => void; onMore: () => void; onSpeak: () => void }) {
+function OrderScreen({ items, setQty, onBack, onMore, onSpeak, onPhrases }: { items: Item[]; setQty: (id: string, q: number) => void; onBack: () => void; onMore: () => void; onSpeak: () => void; onPhrases: () => void }) {
+  const s = useSettings();
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-3 px-4 pb-2 pr-14 pt-[max(env(safe-area-inset-top),0.75rem)]">
         <IconBtn onClick={onBack} label="Back to menu"><ArrowLeft className="h-5 w-5" /></IconBtn>
+        <button onClick={onPhrases} className="ml-auto flex items-center gap-1.5 rounded-full bg-card px-3 py-2 text-xs font-semibold shadow-sm"><BookOpen className="h-3.5 w-3.5" />Phrasebook</button>
       </header>
       <div className="px-6 pt-2">
         <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-accent-foreground/80">L'addition</p>
@@ -402,8 +564,16 @@ function OrderScreen({ items, setQty, onBack, onMore, onSpeak }: { items: { dish
         <button onClick={onMore} className="mt-2 flex w-full items-center justify-center gap-2 rounded-3xl border border-dashed border-accent py-4 font-semibold"><Plus className="h-4 w-4" />Add more items</button>
       </ul>
       <div className="px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-2">
+        <div role="group" aria-label="Order style" className="mb-3 grid grid-cols-2 rounded-full bg-secondary p-1 text-sm font-semibold">
+          {(["polite", "short"] as const).map((v) => (
+            <button key={v} aria-pressed={s.orderStyle === v} onClick={() => { if (s.orderStyle !== v) { feel.toggle(); setSettings({ orderStyle: v }); } }} className="relative rounded-full py-2">
+              {s.orderStyle === v && <motion.span layoutId="style" className="absolute inset-0 rounded-full bg-card shadow-sm" transition={spring} />}
+              <span className="relative">{v === "polite" ? "Polite sentence" : "Just the dishes"}</span>
+            </button>
+          ))}
+        </div>
         <button onClick={onSpeak} disabled={!items.length} className="flex h-16 w-full items-center justify-center gap-3 rounded-full bg-primary text-lg font-semibold text-primary-foreground shadow-soft transition active:scale-[0.98] disabled:opacity-40">
-          <Volume2 className="h-6 w-6" /> Speak my order
+          <Volume2 className="h-6 w-6" /> {s.speakAloud ? "Speak my order" : "Show my order"}
         </button>
       </div>
     </div>
@@ -411,7 +581,16 @@ function OrderScreen({ items, setQty, onBack, onMore, onSpeak }: { items: { dish
 }
 
 /* ---------------- Speak ---------------- */
-function SpeakScreen({ segments, lang, onClose }: { segments: Segment[]; lang: Lang; onClose: () => void }) {
+/** Polite or short spoken order for these items. */
+function orderSegments(lang: Lang, items: Item[], style: Settings["orderStyle"]): Segment[] {
+  const segs = composeFor(lang, items);
+  return style === "short" && segs.length > 2 ? segs.slice(1, -1) : segs;
+}
+
+function SpeakScreen({ items, lang, onClose, onListen, onShow }: { items: Item[]; lang: Lang; onClose: () => void; onListen: () => void; onShow: (text: string, sub: string) => void }) {
+  const st = useSettings();
+  // Memoised: a new array each render would restart the speech every timer tick.
+  const segments = useMemo(() => orderSegments(lang, items, st.orderStyle), [lang, items, st.orderStyle]);
   const [active, setActive] = useState(-1);
   const [run, setRun] = useState(0);
   const [elapsed, setElapsed] = useState(0);
@@ -419,37 +598,47 @@ function SpeakScreen({ segments, lang, onClose }: { segments: Segment[]; lang: L
 
   useEffect(() => {
     let cancelled = false;
+    const { rate, voice: voiceId, speakAloud, cues } = getSettings();
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-    const voice = synth?.getVoices().find((v) => v.lang.startsWith(lang));
+    const pickVoice = () => synth?.getVoices().find((v) => v.voiceURI === voiceId) ?? synth?.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
     const say = (i: number) => {
       if (cancelled) return;
-      if (i >= segments.length) { setActive(segments.length); feel.done(); return; }
+      if (i >= segments.length) { setActive(segments.length); if (cues) feel.done(); return; }
       setActive(i);
       haptic(8);
       const next = () => window.setTimeout(() => say(i + 1), 180);
-      if (synth && voice) {
+      if (synth && speakAloud) {
         const u = new SpeechSynthesisUtterance(segments[i]!.local);
-        u.lang = VOICE[lang]; u.voice = voice; u.rate = 0.9;
-        u.onend = () => next();
-        u.onerror = () => next();
+        u.lang = VOICE[lang]; u.rate = rate;
+        const v = pickVoice(); if (v) u.voice = v;
+        let done = false;
+        const fin = () => { if (!done) { done = true; next(); } };
+        // No voice for this language: keep the line on screen long enough to read, then move on.
+        u.onend = fin; u.onerror = () => window.setTimeout(fin, 900 + segments[i]!.local.length * 120);
+        // Safety net if the phone has no voice for this language and never fires onend.
+        window.setTimeout(fin, 2500 + segments[i]!.local.length * 260);
         synth.speak(u);
       } else {
         window.setTimeout(next, 900 + segments[i]!.local.length * 120);
       }
     };
     synth?.cancel();
-    haptic([20, 30, 20]);
-    const t = window.setTimeout(() => say(0), 350);
+    if (cues) haptic([20, 30, 20]);
+    const t = window.setTimeout(() => say(0), 300);
     return () => { cancelled = true; window.clearTimeout(t); synth?.cancel(); };
   }, [run, segments, lang]);
 
+  useEffect(() => { setElapsed(0); }, [run]);
   useEffect(() => {
-    setElapsed(0);
+    if (!playing) return;
     const id = window.setInterval(() => setElapsed((e) => e + 1), 1000);
     return () => window.clearInterval(id);
-  }, [run]);
+  }, [playing]);
 
+  if (!segments.length) return null;
   const cur = segments[Math.min(Math.max(active, 0), segments.length - 1)]!;
+  const fullLocal = segments.map((x) => x.local).join(" ");
+  const fullRoman = segments.map((x) => x.romanized).join(" ");
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -459,20 +648,29 @@ function SpeakScreen({ segments, lang, onClose }: { segments: Segment[]; lang: L
           <div className="flex gap-1.5">
             {segments.map((_, i) => <span key={i} className={`h-1.5 rounded-full transition-all ${i === active ? "w-6 bg-primary-foreground" : i < active ? "w-1.5 bg-primary-foreground/80" : "w-1.5 bg-primary-foreground/35"}`} />)}
           </div>
-          <span className="w-10" />
+<span className="w-10" />
         </div>
-        <p className="mt-6 text-sm opacity-80">{playing ? "Speaking to your waiter" : "Finished — show this screen if needed"}</p>
-        <p className="mt-1 text-[15px] font-semibold">{cur.english}</p>
-        <Wave className="mt-6 h-20" live={playing} />
+        <p className="mt-6 text-sm opacity-80">{playing ? (st.speakAloud ? "Speaking to your waiter" : "Show this to your waiter") : "Finished — show this screen if needed"}</p>
+        {st.english && <p className="mt-1 text-[15px] font-semibold">{cur.english}</p>}
+        <Wave className="mt-6 h-20" live={playing && st.speakAloud} />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6">
         <p dir="auto" className="font-jp text-[1.7rem] font-bold leading-[1.6]">
-          {segments.map((s, i) => (
-            <motion.span key={i} animate={{ opacity: i <= active ? 1 : 0.28 }} className={`rounded-lg px-0.5 transition-colors ${i === active ? "bg-accent text-primary-deep" : ""}`}>{s.local}</motion.span>
+          {segments.map((x, i) => (
+            <motion.span key={i} animate={{ opacity: i <= active ? 1 : 0.28 }} className={`rounded-lg px-0.5 transition-colors ${i === active ? "bg-accent text-primary-deep" : ""}`}>{x.local} </motion.span>
           ))}
         </p>
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{segments.map((s) => s.romanized).join(" ")}</p>
+        {st.romanization && fullRoman !== fullLocal && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{fullRoman}</p>}
+        <button onClick={() => { feel.tap(); onShow(fullLocal, fullRoman); }} className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-2 text-xs font-semibold shadow-sm"><Maximize2 className="h-3.5 w-3.5" />Show to waiter</button>
+        <AnimatePresence>
+          {!playing && active >= segments.length && st.listenReply && (
+            <motion.button initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} onClick={() => { feel.tap(); onListen(); }}
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-full border border-accent bg-card py-4 font-semibold shadow-sm">
+              <Mic className="h-5 w-5" />Listen to the waiter's reply
+            </motion.button>
+          )}
+        </AnimatePresence>
       </div>
 
       <div className="flex items-center justify-between px-10 pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-4">

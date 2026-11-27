@@ -10,6 +10,40 @@ export interface DecodedDish {
   page: number;
   // pixel box on the 1080x1650 demo image
   box: { x: number; y: number; w: number; h: number };
+  /** One printed dish with several options (proteins, sizes), each with its own price. */
+  variants?: DishVariant[];
+  /** Decoder confidence 0–1; below 0.7 the UI asks the user to double-check. */
+  confidence?: number;
+  allergens?: string[];
+  dietaryTags?: string[];
+  spiceLevel?: 0 | 1 | 2 | 3;
+  /** Exact look sampled from the photo behind this dish; overrides the menu profile. */
+  visual?: import("./visual").VisualProfile;
+}
+
+export interface DishVariant {
+  id: string;
+  /** Short option label, e.g. "Chicken" / "Large". */
+  label: string;
+  localLabel: string;
+  /** Full names used in the cart and the spoken order. */
+  localName: string;
+  romanized: string;
+  englishName: string;
+  priceText: string;
+}
+
+/** Cart key for a dish or one of its variants. */
+export const cartKey = (dishId: string, variantId?: string) => (variantId ? `${dishId}|${variantId}` : dishId);
+
+/** Resolve a cart key to a dish whose names and price are the chosen variant's. */
+export function resolveKey(byId: Record<string, DecodedDish>, key: string): DecodedDish | undefined {
+  const [id, vid] = key.split("|");
+  const dish = id ? byId[id] : undefined;
+  if (!dish || !vid) return dish;
+  const v = dish.variants?.find((x) => x.id === vid);
+  if (!v) return undefined;
+  return { ...dish, id: key, localName: v.localName, romanized: v.romanized, englishName: v.englishName, priceText: v.priceText };
 }
 
 export const IMG_W = 1080;
@@ -18,7 +52,7 @@ export const PAGES = [
   { label: "Fried chicken & sides", y0: 995, y1: 1650 },
 ];
 
-const d = (id: string, page: number, localName: string, romanized: string, englishName: string, priceText: string, x: number, y: number, w: number, h: number): DecodedDish =>
+export const d = (id: string, page: number, localName: string, romanized: string, englishName: string, priceText: string, x: number, y: number, w: number, h: number): DecodedDish =>
   ({ id, page, localName, romanized, englishName, priceText, box: { x, y, w, h } });
 
 export const DEMO_DISHES: DecodedDish[] = [
