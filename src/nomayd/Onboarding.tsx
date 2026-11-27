@@ -5,12 +5,18 @@ import { useEffect, useRef, useState } from "react";
 import { getSettings } from "./settings";
 import { feel } from "./sound";
 
-const DEMO = {
-  local: "Perdone, ¿podemos pedir?",
-  english: "Excuse me, may we order?",
-  allergy: "Soy alérgico a los cacahuetes.",
-  allergyEnglish: "I'm allergic to peanuts — said automatically with your order.",
-};
+const DEMOS = [
+  { id: "es", flag: "🇪🇸", name: "Spanish", voice: "es-ES",
+    local: "Perdone, ¿podemos pedir? Dos paellas, por favor.", english: "Excuse me, may we order? Two paellas, please.",
+    allergy: "Soy alérgico a los cacahuetes.", allergyEnglish: "I'm allergic to peanuts." },
+  { id: "ja", flag: "🇯🇵", name: "Japanese", voice: "ja-JP",
+    local: "すみません、注文をお願いします。ラーメンを二つください。", english: "Excuse me, we'd like to order. Two ramen, please.",
+    allergy: "ピーナッツアレルギーがあります。", allergyEnglish: "I'm allergic to peanuts." },
+  { id: "fr", flag: "🇫🇷", name: "French", voice: "fr-FR",
+    local: "Pardon, nous aimerions commander. Deux croque-monsieur, s'il vous plaît.", english: "Excuse me, we'd like to order. Two croque-monsieurs, please.",
+    allergy: "Je suis allergique aux arachides.", allergyEnglish: "I'm allergic to peanuts." },
+] as const;
+type Demo = (typeof DEMOS)[number];
 const ALLERGY_CHOICES = [
   { id: "peanuts", local: "cacahuetes" },
   { id: "shellfish", local: "mariscos" },
@@ -27,6 +33,8 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
   const [allergies, setAllergies] = useState<string[]>(["peanuts"]);
   const [speaking, setSpeaking] = useState(false);
   const [waiter, setWaiter] = useState(false);
+  const [lang, setLang] = useState(0);
+  const DEMO: Demo = DEMOS[lang]!;
   const speechTimer = useRef<number | null>(null);
   const last = PAGES_N - 1;
 
@@ -75,8 +83,8 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
       speechTimer.current = null;
       setSpeaking(false);
     };
-    const utterance = new SpeechSynthesisUtterance(DEMO.local);
-    utterance.lang = "es-ES";
+    const utterance = new SpeechSynthesisUtterance(`${DEMO.local} ${DEMO.allergy}`);
+    utterance.lang = DEMO.voice;
     utterance.rate = getSettings().rate;
     utterance.onend = finish;
     utterance.onerror = finish;
@@ -137,7 +145,13 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
       <Hint>Swipe this page to try it</Hint>
     </Leaf>,
     <Leaf key="s" kicker="IV · Au serveur" title="Your phone orders out loud">
-      <div className="mt-2 rounded-[1.4rem] bg-primary p-4 text-primary-foreground shadow-soft">
+      <div role="radiogroup" aria-label="Demo language" className="mx-auto flex w-fit rounded-full border border-accent bg-card p-1 text-xs font-semibold">
+        {DEMOS.map((d, i) => (
+          <button key={d.id} role="radio" aria-checked={lang === i} onClick={() => { if (i === lang) return; stopSpeech(); feel.toggle(); setLang(i); }}
+            className={`rounded-full px-3 py-1.5 transition ${lang === i ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{d.flag} {d.name}</button>
+        ))}
+      </div>
+      <div className="mt-3 rounded-[1.4rem] bg-primary p-4 text-primary-foreground shadow-soft">
         <div className="flex h-7 items-center justify-center gap-1" aria-hidden="true">
           {[10, 20, 14, 26, 17, 23, 12, 19, 9].map((h, i) => (
             <motion.span key={i} className="w-1 rounded-full bg-primary-foreground/80" style={{ height: h }}
@@ -145,8 +159,8 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
               transition={{ duration: 0.75, repeat: speaking ? Infinity : 0, delay: i * 0.06 }} />
           ))}
         </div>
-        <p dir="auto" className="mt-2 font-display text-xl leading-tight">{DEMO.local}</p>
-        <p className="mt-1 text-xs text-primary-foreground/75">{DEMO.english}</p>
+        <p dir="auto" lang={DEMO.id} className="mt-2 font-display text-xl leading-tight">{DEMO.local} <span className="text-primary-foreground/85">{DEMO.allergy}</span></p>
+        <p className="mt-1 text-xs text-primary-foreground/75">{DEMO.english} {DEMO.allergyEnglish}</p>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button onClick={playDemo} aria-label={speaking ? "Stop spoken demo" : "Play spoken demo"} className="flex items-center justify-center gap-1.5 rounded-full bg-primary-foreground px-3 py-2.5 text-xs font-semibold text-primary active:scale-95 transition">
             {speaking ? <Square className="h-3.5 w-3.5" fill="currentColor" /> : <Volume2 className="h-4 w-4" />}{speaking ? "Stop" : "Hear it"}
@@ -155,11 +169,11 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             <Maximize2 className="h-3.5 w-3.5" />Waiter view
           </button>
         </div>
-        <p className="mt-2 text-center text-[11px] text-primary-foreground/70" aria-live="polite">{speaking ? "Speaking in Spanish…" : "Tap Hear it for a live demo"}</p>
+        <p className="mt-2 text-center text-[11px] text-primary-foreground/70" aria-live="polite">{speaking ? `Speaking in ${DEMO.name}…` : "Tap Hear it for a live demo"}</p>
       </div>
       <div className="mx-auto mt-3 flex max-w-[18rem] items-start gap-2 rounded-2xl border border-accent bg-card px-3 py-2.5 text-left">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent-foreground" />
-        <div><p dir="auto" className="text-xs font-semibold">{DEMO.allergy}</p><p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{DEMO.allergyEnglish}</p></div>
+        <div><p dir="auto" className="text-xs font-semibold">{DEMO.allergy}</p><p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{DEMO.allergyEnglish} Added to every order automatically.</p></div>
       </div>
     </Leaf>,
     <Leaf key="a" kicker="V · En toute sécurité" title="Your allergies travel with you">
@@ -246,20 +260,20 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
           <button key={i} aria-label={`Page ${i + 1}`} onClick={() => go(i)} className={`h-1.5 rounded-full transition-all ${i === page ? "w-6 bg-accent" : "w-1.5 bg-accent/40"}`} />
         ))}
       </div>
-      <AnimatePresence>{waiter && <WaiterPreview onClose={() => { feel.tap(); setWaiter(false); }} />}</AnimatePresence>
+      <AnimatePresence>{waiter && <WaiterPreview demo={DEMO} onClose={() => { feel.tap(); setWaiter(false); }} />}</AnimatePresence>
     </div>
   );
 }
 
 const PAGES_N = 8;
 
-function WaiterPreview({ onClose }: { onClose: () => void }) {
+function WaiterPreview({ demo: DEMO, onClose }: { demo: Demo; onClose: () => void }) {
   return (
     <motion.div role="dialog" aria-modal="true" aria-label="Waiter view demo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       className="fixed inset-0 z-[70] mx-auto flex max-w-[440px] flex-col justify-center bg-primary px-8 text-primary-foreground">
       <button aria-label="Close waiter preview" onClick={onClose} className="absolute right-4 top-[max(env(safe-area-inset-top),1rem)] grid h-11 w-11 place-items-center rounded-full bg-primary-foreground/15"><X className="h-5 w-5" /></button>
       <p className="mb-8 text-[11px] font-semibold uppercase tracking-[0.28em] text-primary-foreground/65">Show this to your waiter</p>
-      <motion.p dir="auto" initial={{ scale: 0.94, y: 8 }} animate={{ scale: 1, y: 0 }} className="font-display text-[2.6rem] font-semibold leading-[1.15]">{DEMO.local}</motion.p>
+      <motion.p dir="auto" initial={{ scale: 0.94, y: 8 }} animate={{ scale: 1, y: 0 }} className="font-display text-[2.1rem] font-semibold leading-[1.15]">{DEMO.local}</motion.p>
       <p className="mt-5 text-base text-primary-foreground/70">{DEMO.english}</p>
       <div className="mt-8 rounded-2xl border border-primary-foreground/25 p-4"><p dir="auto" className="font-display text-xl">{DEMO.allergy}</p></div>
       <button onClick={onClose} className="absolute inset-x-8 bottom-[max(env(safe-area-inset-bottom),1.5rem)] rounded-full border border-primary-foreground/30 py-3 text-sm font-semibold">Back to the tour</button>

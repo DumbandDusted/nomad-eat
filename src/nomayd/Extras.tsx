@@ -1,5 +1,6 @@
+import { useConnection } from "./connection";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Camera, Cloud, ImageUp, Keyboard, Maximize2, Mic, Plane, Send, Sparkles, Volume2, X } from "lucide-react";
+import { ArrowLeft, Camera, Cloud, ImageUp, Keyboard, Maximize2, Mic, Plane, RefreshCw, Send, Sparkles, Volume2, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { haptic } from "./data";
 import { VOICE, type Lang } from "./menus";
@@ -8,13 +9,13 @@ import { feel } from "./sound";
 
 /** Persistent ✈ On-device / ☁ Cloud indicator. */
 export function NetBadge({ className = "" }: { className?: string }) {
-  const online = useOnline();
-  const s = useSettings();
-  const cloud = online && s.cloud && s.model !== "Available";
+  const c = useConnection();
+  const cloud = c.mode === "cloud";
+  const Icon = c.mode === "cloud" ? Cloud : c.mode === "offline" ? WifiOff : c.mode === "syncing" ? RefreshCw : Plane;
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${cloud ? "bg-secondary text-secondary-foreground" : "bg-jade/15 text-foreground"} ${className}`} aria-label={cloud ? "Using cloud AI" : "Working on-device, offline"}>
-      {cloud ? <Cloud className="h-3 w-3" /> : <Plane className="h-3 w-3 text-jade" />}
-      {cloud ? "Cloud" : online ? "On-device" : "Offline · on-device"}
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${cloud ? "bg-secondary text-secondary-foreground" : "bg-jade/15 text-foreground"} ${className}`} aria-label={c.description}>
+      <Icon className={`h-3 w-3 ${cloud ? "" : "text-jade"} ${c.mode === "syncing" ? "animate-spin" : ""}`} />
+      {c.label}
     </span>
   );
 }
