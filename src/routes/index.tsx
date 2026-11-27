@@ -17,9 +17,9 @@ import { Journal, type MenuMeta } from "@/nomayd/Journal";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Nomayd — your dining journal for foreign menus" },
+      { title: "nomad.eat — your dining journal for foreign menus" },
       { name: "description", content: "Translate any menu in place, tap the dishes you want, and let your phone order politely in the local language." },
-      { property: "og:title", content: "Nomayd — your dining journal for foreign menus" },
+      { property: "og:title", content: "nomad.eat — your dining journal for foreign menus" },
       { property: "og:description", content: "Before and after menu translation, tap-to-pick dishes, and spoken ordering." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -76,6 +76,9 @@ function App() {
   const cartItems: Item[] = Object.entries(cart).flatMap(([k, qty]) => { const dish = qty > 0 ? resolveKey(byId, k) : undefined; return dish ? [{ dish, qty }] : []; });
   const cartCount = cartItems.reduce((a, b) => a + b.qty, 0);
   const cartTotal = orderTotal(cartItems);
+  const selItems: Item[] = selected.flatMap((k) => { const dish = resolveKey(byId, k); return dish ? [{ dish, qty: 1 }] : []; });
+  const liveCount = cartCount + selItems.length;
+  const liveTotal = orderTotal([...cartItems, ...selItems]);
   const setCart = (f: (c: Cart) => Cart) => setCarts((all) => ({ ...all, [menu.id]: f(all[menu.id] ?? {}) }));
   const setQty = (id: string, q: number) => { setCart((c) => ({ ...c, [id]: Math.max(0, q) })); };
 
@@ -143,6 +146,8 @@ function App() {
               setPage={(n) => { feel.page(); setPage(n); }}
               selected={selected}
               cartCount={cartCount}
+              liveCount={liveCount}
+              liveTotal={liveTotal}
               cartTotal={cartTotal}
               toggle={toggleDish}
               onBack={() => setScreen("home")}
@@ -204,7 +209,7 @@ function Slide({ children }: { children: React.ReactNode }) {
 /* ---------------- Menu ---------------- */
 const isOn = (selected: string[], id: string) => selected.some((k) => k === id || k.startsWith(`${id}|`));
 
-function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => void; selected: string[]; cartCount: number; cartTotal: string | null; toggle: (d: DecodedDish) => void; onBack: () => void; onTap: () => void; onHold: () => void }) {
+function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => void; selected: string[]; cartCount: number; cartTotal: string | null; liveCount: number; liveTotal: string | null; toggle: (d: DecodedDish) => void; onBack: () => void; onTap: () => void; onHold: () => void }) {
   const [after, setAfter] = useState(true);
   const [view, setView] = useState<"overlay" | "list">("overlay");
   const settings = useSettings();
@@ -296,7 +301,7 @@ function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => vo
         </p>
       </div>
 
-      <BottomBar count={p.selected.length} cartCount={p.cartCount} cartTotal={p.cartTotal} onTap={p.onTap} onHold={p.onHold} />
+      <BottomBar count={p.selected.length} cartCount={p.cartCount} cartTotal={p.cartTotal} liveCount={p.liveCount} liveTotal={p.liveTotal} onTap={p.onTap} onHold={p.onHold} />
     </div>
   );
 }
@@ -395,7 +400,7 @@ function OverlayPill({ menu, dish, visual, y0, cropH, on, onClick, index }: { me
   );
 }
 
-function BottomBar({ count, cartCount, cartTotal, onTap, onHold }: { count: number; cartCount: number; cartTotal: string | null; onTap: () => void; onHold: () => void }) {
+function BottomBar({ count, cartCount, liveCount, liveTotal, onTap, onHold }: { count: number; cartCount: number; cartTotal: string | null; liveCount: number; liveTotal: string | null; onTap: () => void; onHold: () => void }) {
   const [holding, setHolding] = useState(false);
   const timer = useRef<number | null>(null);
   const held = useRef(false);
@@ -423,7 +428,7 @@ function BottomBar({ count, cartCount, cartTotal, onTap, onHold }: { count: numb
     <div className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto max-w-[440px] px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)]">
       <div className="pointer-events-auto relative flex h-[72px] items-center justify-between rounded-full bg-card/85 px-5 shadow-soft backdrop-blur-xl">
         <div className="w-20 text-xs font-semibold text-muted-foreground">
-          {cartCount > 0 ? <span className="text-foreground">{cartCount} in order{cartTotal ? ` · ${cartTotal}` : ""}</span> : "Nothing yet"}
+          {liveCount > 0 ? <span className="text-foreground">{liveCount} {liveCount === 1 ? "item" : "items"}{liveTotal ? ` · ${liveTotal}` : ""}</span> : "Nothing yet"}
         </div>
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-[62%]">
           <motion.button

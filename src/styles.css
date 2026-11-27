@@ -252,3 +252,8 @@
 @utility folio-paper {
   background: linear-gradient(100deg, oklch(0.93 0.02 80) 0%, oklch(0.985 0.012 85) 6%, oklch(0.975 0.014 82) 94%, oklch(0.92 0.02 78) 100%);
 }
+
+:root {
+  --brand-pine: #1E3B2A;
+  --brand-gold: #C9A15E;
+}

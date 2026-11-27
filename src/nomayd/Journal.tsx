@@ -1,3 +1,4 @@
+import { Wordmark } from "./Wordmark";
 import { AnimatePresence, motion, useMotionValue, useTransform } from "framer-motion";
 import { BookOpen, Camera, Settings as Gear, ChevronRight, Languages, RotateCcw, Trash2, UtensilsCrossed } from "lucide-react";
 
@@ -25,7 +26,7 @@ export function Journal(p: { menus: MenuDef[]; meta: Record<string, MenuMeta>; h
       </button>
       <header className="px-6 pt-[max(env(safe-area-inset-top),1rem)]">
         <div className="flex h-9 items-center pr-11">
-          <span className="font-display text-2xl italic">Nomayd</span>
+          <Wordmark className="text-2xl" />
           <NetBadge className="ml-3" />
           <button aria-label="Settings" onClick={p.onSettings} className="ml-auto grid h-9 w-9 place-items-center rounded-full border border-border bg-card shadow-sm active:scale-90 transition"><Gear className="h-4 w-4" /></button>
         </div>

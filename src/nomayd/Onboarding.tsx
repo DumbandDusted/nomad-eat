@@ -1,3 +1,4 @@
+import { Wordmark } from "./Wordmark";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, ArrowRight, BookOpen, Camera, Check, Cloud, Download, List, Maximize2, ShieldCheck, Square, Volume2, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -270,7 +271,7 @@ function Cover() {
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto">
       <div className="rounded-full border border-accent px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.3em] text-accent-foreground">Le Carnet</div>
-      <h1 className="mt-6 font-display text-6xl italic">Nomayd</h1>
+      <h1 className="mt-6"><Wordmark className="text-[clamp(48px,14vw,64px)]" /></h1>
       <div className="my-5 h-px w-24 bg-accent" />
       <p className="max-w-[16rem] font-display text-xl leading-snug">Read any menu. Choose your dishes. Order out loud.</p>
       <p className="mt-10 text-xs uppercase tracking-[0.25em] text-muted-foreground">Turn the corner to begin →</p>

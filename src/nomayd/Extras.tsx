@@ -133,7 +133,7 @@ export function Rationale({ open, kind, onAllow, onCancel }: { open: boolean; ki
           <motion.div role="alertdialog" aria-label={cam ? "Camera access" : "Microphone access"} initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 420, damping: 34 }}
             className="fixed inset-x-0 bottom-0 z-[81] mx-auto max-w-[440px] rounded-t-[1.75rem] bg-card px-6 pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-6">
             <span className="grid h-14 w-14 place-items-center rounded-full bg-secondary">{cam ? <Camera className="h-6 w-6" /> : <Mic className="h-6 w-6" />}</span>
-            <h2 className="mt-4 font-display text-2xl">{cam ? "Let Nomayd see the menu" : "Let Nomayd hear the waiter"}</h2>
+            <h2 className="mt-4 font-display text-2xl">{cam ? "Let nomad.eat see the menu" : "Let nomad.eat hear the waiter"}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{cam ? "The camera reads the menu text right on your phone. Photos are never uploaded." : "The mic listens only after your order, and speech is transcribed on-device."}</p>
             <div className="mt-6 grid grid-cols-2 gap-3">
               <button onClick={onCancel} className="rounded-2xl bg-muted py-4 font-semibold">Not now</button>

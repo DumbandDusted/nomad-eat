@@ -1,6 +1,6 @@
 {
-  "name": "Nomayd — menu translator",
-  "short_name": "Nomayd",
+  "name": "nomad.eat — menu translator",
+  "short_name": "nomad.eat",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",

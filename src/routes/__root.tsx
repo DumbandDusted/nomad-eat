@@ -82,7 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "theme-color", content: "#FBF8F2" },
-      { title: "Nomayd — menu translator" },
+      { title: "nomad.eat — menu translator" },
       { name: "description", content: "Point at a menu, tap dishes, and order out loud in the local language." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

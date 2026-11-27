@@ -35,7 +35,7 @@ export function SettingsScreen({ onBack, onReplay, onClearHistory }: { onBack: (
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-10">
         <ModelCard s={s} />
 
-        <Section title="Languages">
+        <Section icon={Globe} title="Languages" summary={`Menu ${s.destLang === "auto" ? "auto-detect" : s.destLang} · App ${s.appLang === "system" ? "system" : s.appLang}`}>
           <Row icon={Globe} title="Menu language" sub="Auto-detect reads the script; a hint improves accuracy">
             <select aria-label="Menu language" value={s.destLang} onChange={(e) => set({ destLang: e.target.value })} className="max-w-36 rounded-full bg-muted px-3 py-1.5 text-sm">
               <option value="auto">Auto-detect</option>
@@ -51,7 +51,7 @@ export function SettingsScreen({ onBack, onReplay, onClearHistory }: { onBack: (
           <Toggle title="Show English" sub="English line under the spoken order" on={s.english} set={(v) => set({ english: v })} />
         </Section>
 
-        <Section title="Ordering & voice">
+        <Section icon={Volume2} title="Ordering & voice" summary={`${s.orderStyle === "polite" ? "Polite" : "Short"} · ${s.speakAloud ? "spoken aloud" : "shown only"} · ${s.rate.toFixed(2)}×`}>
           <Row icon={Volume2} title="Order style" sub={s.orderStyle === "polite" ? "Full polite sentence" : "Just the dish names"}>
             <Seg value={s.orderStyle} opts={[["polite", "Polite"], ["short", "Short"]]} set={(v) => set({ orderStyle: v })} />
           </Row>
@@ -72,7 +72,7 @@ export function SettingsScreen({ onBack, onReplay, onClearHistory }: { onBack: (
           <Toggle title="Sound & haptic cues" sub="When speaking starts and ends" on={s.cues} set={(v) => set({ cues: v })} />
         </Section>
 
-        <Section title="Offline & AI">
+        <Section icon={Plane} title="Offline & AI" summary={`${s.cloud ? "Cloud fallback on" : "Strict offline"} · ${s.packs.length} ${s.packs.length === 1 ? "pack" : "packs"}`}>
           <Toggle icon={Cloud} title="Use cloud AI when needed" sub={s.cloud ? "Falls back to cloud Gemini for hard menus" : "Strict offline — nothing leaves the phone"} on={s.cloud} set={(v) => set({ cloud: v })} />
           <Toggle icon={Plane} title="Show which model answered" sub="✈ On-device or ☁ Cloud badge on results" on={s.showSource} set={(v) => set({ showSource: v })} />
           <Toggle icon={Wifi} title="Download on Wi-Fi only" sub="Model and language packs" on={s.wifiOnly} set={(v) => set({ wifiOnly: v })} />
@@ -86,7 +86,7 @@ export function SettingsScreen({ onBack, onReplay, onClearHistory }: { onBack: (
           <Toggle icon={Camera} title="Match menu colours automatically" sub="Read paper and ink colours from the photo" on={s.autoMatch} set={(v) => set({ autoMatch: v })} />
         </Section>
 
-        <Section title="Dietary & safety">
+        <Section icon={ShieldAlert} title="Dietary & safety" summary={s.allergens.length ? `${s.allergens.length} ${s.allergens.length === 1 ? "allergen" : "allergens"}${s.allergyPrompt ? " · told to waiter" : ""}` : "No allergens set"}>
           <div className="py-3">
             <p className="text-sm font-semibold">My allergens</p>
             <p className="text-xs text-muted-foreground">Dishes that contain them get a warning</p>
@@ -103,7 +103,7 @@ export function SettingsScreen({ onBack, onReplay, onClearHistory }: { onBack: (
           <p className="my-2 flex gap-2 rounded-2xl bg-secondary p-3 text-xs text-secondary-foreground"><ShieldAlert className="h-4 w-4 shrink-0" />AI translations can be wrong; verify allergens with staff.</p>
         </Section>
 
-        <Section title="History & data">
+        <Section icon={HardDrive} title="History & data" summary={s.saveMenus ? "Saving menus to journal" : "Not saving menus"}>
           <Toggle icon={HardDrive} title="Save decoded menus" sub="Keep menus in your journal" on={s.saveMenus} set={(v) => set({ saveMenus: v })} />
           <Action icon={Trash2} title="Clear history" sub="Remove saved menus from the journal" onClick={() => setConfirm("history")} />
           <Action icon={FileJson} title="Export my data" sub="Download everything as JSON" onClick={exportData} />
@@ -111,14 +111,14 @@ export function SettingsScreen({ onBack, onReplay, onClearHistory }: { onBack: (
           <p className="py-3 text-xs leading-relaxed text-muted-foreground">Where your data goes: menu photos never leave the phone — text is read on-device. Cloud fallback sends only the menu text. Your voice is transcribed on-device. No accounts, no ads, no analytics.</p>
         </Section>
 
-        <Section title="Privacy & permissions">
+        <Section icon={Camera} title="Privacy & permissions" summary="Camera, microphone, policy">
           <Perm name="camera" icon={Camera} title="Camera" sub="To read menus" />
           <Perm name="microphone" icon={Mic} title="Microphone" sub="To hear the waiter's reply" />
           <Action icon={BookOpen} title="Privacy policy" sub="nomayd.dev/privacy" onClick={() => window.open("https://nomayd.dev/privacy", "_blank")} />
           <Action icon={BookOpen} title="Open-source licences" sub="React, framer-motion, lucide and more" onClick={() => feel.tap()} />
         </Section>
 
-        <Section title="Appearance & accessibility">
+        <Section icon={Moon} title="Appearance & accessibility" summary={`${s.theme === "system" ? "Auto" : s.theme === "light" ? "Light" : "Dark"} · ${TEXT_SIZES.find(([v]) => v === s.fontScale)?.[1] ?? "Standard"} text${s.contrast ? " · high contrast" : ""}`}>
           <Row icon={Moon} title="Theme" sub="Parisian Bistro">
             <Seg value={s.theme} opts={[["system", "Auto"], ["light", "Light"], ["dark", "Dark"]]} set={(v) => set({ theme: v })} />
           </Row>
@@ -188,11 +188,22 @@ export function ModelCard({ s }: { s: S }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ icon: I, title, summary, children }: { icon: Icon; title: string; summary: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
-    <section className="mt-6">
-      <p className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{title}</p>
-      <div className="divide-y divide-border rounded-3xl border border-border bg-card px-4">{children}</div>
+    <section className="mt-3 overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+      <button aria-expanded={open} onClick={() => { feel.tap(); setOpen((o) => !o); }} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-4 text-left">
+        <span className="grid h-10 w-10 place-items-center rounded-full bg-secondary"><I className="h-4 w-4 text-accent-foreground" /></span>
+        <span className="min-w-0"><span className="block font-display text-lg leading-tight">{title}</span><span className="block truncate text-xs text-muted-foreground">{summary}</span></span>
+        <motion.span animate={{ rotate: open ? 90 : 0 }} transition={{ type: "spring", stiffness: 400, damping: 30 }}><ChevronRight className="h-4 w-4 text-muted-foreground" /></motion.span>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}>
+            <div className="mx-4 divide-y divide-border border-t border-border pb-1">{children}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }
