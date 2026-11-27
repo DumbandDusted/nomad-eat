@@ -69,7 +69,9 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
     window.speechSynthesis?.cancel();
   }, []);
 
+  const finish = () => { stopSpeech(); feel.done(); onFinish(); };
   const go = (n: number) => {
+    if (n > last) { finish(); return; }
     if (n < 0 || n > last || n === page) return;
     stopSpeech();
     setWaiter(false);
@@ -239,7 +241,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
         {["List view", "Sizes & prices", "Order totals", "Phrasebook", "Waiter replies"].map((feature) => <span key={feature} className="rounded-full border border-accent bg-card px-2.5 py-1">{feature}</span>)}
       </div>
       <div className="mx-auto mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><List className="h-3.5 w-3.5" />Everything stays in one simple flow.</div>
-      <button onClick={() => { stopSpeech(); feel.done(); onFinish(); }} className="mx-auto mt-5 flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 font-semibold text-primary-foreground shadow-soft active:scale-95 transition">
+      <button onPointerDown={(e) => e.stopPropagation()} onClick={finish} className="mx-auto mt-5 flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 font-semibold text-primary-foreground shadow-soft active:scale-95 transition">
         Open my Dining Journal <ArrowRight className="h-4 w-4" />
       </button>
     </Leaf>,

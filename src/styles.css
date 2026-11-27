@@ -174,13 +174,13 @@
   --background: oklch(0.978 0.008 80); --foreground: oklch(0.24 0.025 45);
   --card: oklch(0.995 0.005 85); --card-foreground: oklch(0.24 0.025 45);
   --popover: oklch(0.995 0.005 85); --popover-foreground: oklch(0.24 0.025 45);
-  --primary: oklch(0.27 0.03 45); --primary-deep: oklch(0.2 0.025 45); --primary-foreground: oklch(0.95 0.03 85);
+  --primary: oklch(0.32 0.045 155); --primary-deep: oklch(0.25 0.04 155); --primary-foreground: oklch(0.96 0.025 85);
   --secondary: oklch(0.93 0.02 80); --secondary-foreground: oklch(0.3 0.02 45);
   --muted: oklch(0.94 0.012 80); --muted-foreground: oklch(0.5 0.015 60);
   --accent: oklch(0.76 0.07 75); --accent-foreground: oklch(0.22 0.02 45);
   --jade: oklch(0.72 0.08 75); --menu-ink: oklch(0.24 0.025 45);
   --border: oklch(0.88 0.02 80); --input: oklch(0.88 0.02 80); --ring: oklch(0.76 0.07 75);
-  --shadow-soft: 0 20px 40px -22px oklch(0.27 0.03 45 / 0.5);
+  --shadow-soft: 0 20px 40px -22px oklch(0.27 0.04 155 / 0.5);
 }
 /* Paris after dark: candle-lit bistro, espresso wood and brass. */
 [data-style="paris"].dark {

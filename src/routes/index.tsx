@@ -736,12 +736,17 @@ function SpeakScreen({ items, lang, onClose, onListen, onShow }: { items: Item[]
         <Wave className="mt-6 h-20" live={playing && st.speakAloud} />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6">
-        <p dir="auto" className="font-jp text-[1.7rem] font-bold leading-[1.6]">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-16 pt-6">
+        <p dir="auto" className={`font-jp font-bold ${fullLocal.length > 140 ? "text-lg leading-[1.7]" : fullLocal.length > 70 ? "text-[1.35rem] leading-[1.65]" : "text-[1.7rem] leading-[1.6]"}`}>
           {segments.map((x, i) => (
-            <motion.span key={i} animate={{ opacity: i <= active ? 1 : 0.28 }} className={`rounded-lg px-0.5 transition-colors ${i === active ? "bg-accent text-primary-deep" : ""}`}>{x.local} </motion.span>
+            <motion.span key={i} animate={{ opacity: i <= active ? 1 : 0.28 }} className={`box-decoration-clone rounded-lg px-1 transition-colors ${i === active ? "bg-accent text-primary-deep" : ""}`}>{x.local} </motion.span>
           ))}
         </p>
+        {st.english && (
+          <p data-testid="speak-english" className="mt-3 text-sm leading-relaxed">
+            {segments.map((x, i) => <span key={i} className={`box-decoration-clone rounded-md px-0.5 transition-colors ${i === active ? "bg-secondary font-semibold text-foreground" : "text-muted-foreground"}`}>{x.english} </span>)}
+          </p>
+        )}
         {st.romanization && fullRoman !== fullLocal && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{fullRoman}</p>}
         <button onClick={() => { feel.tap(); onShow(fullLocal, fullRoman); }} className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-2 text-xs font-semibold shadow-sm"><Maximize2 className="h-3.5 w-3.5" />Show to waiter</button>
         <AnimatePresence>
