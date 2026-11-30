@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AnimatePresence, motion, type MotionStyle } from "framer-motion";
-import { AlertTriangle, ArrowLeft, BookOpen, Check, Flame, Layers, LayoutList, Maximize2, Mic, Minus, Plus, RotateCcw, Square, Volume2, X } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { AlertTriangle, ArrowLeft, BookOpen, Check, Flame,  Maximize2, Mic, Minus, Plus, RotateCcw, Square, Volume2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cartKey, haptic, resolveKey, type DecodedDish, type Segment } from "@/nomayd/data";
-import { profileVars, sampleProfile, type VisualProfile } from "@/nomayd/visual";
 import { getSettings, setSettings, useSettings, type Settings } from "@/nomayd/settings";
 import { ListenScreen, NetBadge, Phrasebook, ScanScreen, ShowToWaiter } from "@/nomayd/Extras";
 import { SettingsScreen } from "@/nomayd/Settings";
@@ -21,7 +20,7 @@ export const Route = createFileRoute("/")({
       { title: "nomad.eat — your dining journal for foreign menus" },
       { name: "description", content: "Translate any menu in place, tap the dishes you want, and let your phone order politely in the local language." },
       { property: "og:title", content: "nomad.eat — your dining journal for foreign menus" },
-      { property: "og:description", content: "Before and after menu translation, tap-to-pick dishes, and spoken ordering." },
+      { property: "og:description", content: "Snap a menu, get a clean translated dish list, tap to pick, and spoken ordering." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -176,7 +175,7 @@ function App() {
               drag="x" dragDirectionLock dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.04, right: 0.65 }}
               onDragEnd={(_, i) => { if (i.offset.x > 95 || (i.offset.x > 55 && i.velocity.x > 650)) { feel.page(); setScreen("home"); } }}
             >
-              <ScanScreen onBack={() => setScreen("home")} onDemo={() => { setMenuId("tokyo"); setPage(0); setSelected([]); setScreen("menu"); }} />
+              <ScanScreen chips={(MENUS.find((m) => m.id === "tokyo")?.headings ?? []).map((h) => h.english)} onBack={() => setScreen("home")} onDemo={() => { setMenuId("tokyo"); setPage(0); setSelected([]); setScreen("menu"); }} />
             </motion.div>
           </Slide>
         )}
@@ -211,24 +210,10 @@ function Slide({ children }: { children: React.ReactNode }) {
 const isOn = (selected: string[], id: string) => selected.some((k) => k === id || k.startsWith(`${id}|`));
 
 function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => void; selected: string[]; cartCount: number; cartTotal: string | null; liveCount: number; liveTotal: string | null; toggle: (d: DecodedDish) => void; onBack: () => void; onTap: () => void; onHold: () => void }) {
-  const { menuAfter: after, menuView: view } = useSettings();
-  const setAfter = (v: boolean) => setSettings({ menuAfter: v });
-  const setView = (v: "overlay" | "list") => setSettings({ menuView: v });
   const settings = useSettings();
   const { menu } = p;
-  const pg = menu.pages[p.page] ?? menu.pages[0]!;
-  const dishes = menu.dishes.filter((d) => d.page === p.page);
-  const cropH = pg.y1 - pg.y0;
-  const multi = menu.pages.length > 1;
-  const img = useRef<HTMLImageElement>(null);
-  const [sampled, setSampled] = useState<Record<string, VisualProfile>>({});
-  const sample = () => {
-    const el = img.current;
-    if (!el || !settings.autoMatch || menu.visual) return;
-    const out: Record<string, VisualProfile> = {};
-    for (const d of dishes) { if (d.visual) continue; const v = sampleProfile(el, d.box); if (!v) return; out[d.id] = v; }
-    setSampled(out);
-  };
+  const chips = useMemo(() => sectionChips(menu), [menu]);
+  const jump = (id: string) => { feel.tap(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -236,79 +221,41 @@ function MenuScreen(p: { menu: MenuDef; page: number; setPage: (n: number) => vo
         <IconBtn onClick={p.onBack} label="Back to journal"><ArrowLeft className="h-5 w-5" /></IconBtn>
         <div className="min-w-0">
           <p className="truncate font-display text-xl leading-tight">{menu.name}</p>
-          <p className="truncate text-xs text-muted-foreground">{view === "list" ? `All ${menu.dishes.length} dishes` : `${pg.label}${multi ? ` · page ${p.page + 1} of ${menu.pages.length}` : ""}`}</p>
+          <p className="truncate text-xs text-muted-foreground">{menu.cuisine} · {menu.dishes.length} dishes</p>
         </div>
         <NetBadge />
       </header>
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 px-4 pb-3">
-        <div role="group" aria-label="View" className="relative flex rounded-full bg-secondary p-1">
-          {(["overlay", "list"] as const).map((v) => (
-            <button key={v} aria-label={v === "overlay" ? "Menu photo view" : "List view"} aria-pressed={view === v} onClick={() => { if (view !== v) { feel.toggle(); setView(v); } }} className="relative grid h-9 w-12 place-items-center rounded-full">
-              {view === v && <motion.span layoutId="view" className="absolute inset-0 rounded-full bg-card shadow-sm" transition={spring} />}
-              <span className="relative">{v === "overlay" ? <Layers className="h-[18px] w-[18px]" /> : <LayoutList className="h-[18px] w-[18px]" />}</span>
-            </button>
+      {chips.length > 1 && (
+        <nav aria-label="Jump to section" className="flex shrink-0 gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none]">
+          {chips.map((c) => (
+            <button key={c.id} onClick={() => jump(c.id)} className="shrink-0 rounded-full border border-border bg-card px-3.5 py-1.5 text-[13px] font-semibold shadow-sm active:scale-95 transition">{c.label}</button>
           ))}
-        </div>
-        <AnimatePresence initial={false}>
-          {view === "overlay" && (
-            <motion.div key="ba" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} role="group" aria-label="Before and after" className="relative grid grid-cols-2 rounded-full border border-border bg-secondary p-1 text-[13px] font-semibold">
-              {([false, true] as const).map((v) => (
-                <button key={String(v)} aria-pressed={after === v} onClick={() => { if (after !== v) { feel.toggle(); setAfter(v); } }} className="relative rounded-full py-1.5">
-                  {after === v && <motion.span layoutId="ba" className="absolute inset-0 rounded-full bg-primary shadow-sm" transition={spring} />}
-                  <span className={`relative ${after === v ? "text-primary-foreground" : "text-muted-foreground"}`}>{v ? "After" : "Before"}</span>
-                </button>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+        </nav>
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-36">
-        {view === "list" ? (
-          <motion.div drag="x" dragDirectionLock dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.04, right: 0.3 }}
-            onDragEnd={(_, i) => { if (i.offset.x > 70) { feel.page(); setView("overlay"); } }}>
-            <DishList menu={menu} selected={p.selected} toggle={p.toggle} settings={settings} />
-          </motion.div>
-        ) : (
-          <>
-            <motion.div
-              key={`p${p.page}`}
-              initial={{ opacity: 0, rotateY: 8 }} animate={{ opacity: 1, rotateY: 0 }} transition={{ duration: 0.4 }}
-              drag="x" dragDirectionLock dragConstraints={{ left: 0, right: 0 }} dragElastic={0.2}
-              onDragEnd={(_, i) => { if (i.offset.x < -70) { if (p.page < menu.pages.length - 1) p.setPage(p.page + 1); else { feel.page(); setView("list"); } } else if (i.offset.x > 70 && p.page > 0) p.setPage(p.page - 1); }}
-              className={`ident-${menu.identity} relative overflow-hidden rounded-3xl border border-border shadow-soft`}
-              style={{ aspectRatio: `${menu.w} / ${cropH}`, containerType: "inline-size", ...profileVars(menu.visual) } as MotionStyle}
-            >
-              <img ref={img} src={menu.image} crossOrigin="anonymous" onLoad={sample} alt={`${menu.name} menu, ${pg.label}`} className="pointer-events-none absolute left-0 w-full max-w-none select-none" style={{ top: `${(-pg.y0 / cropH) * 100}%` }} draggable={false} />
-              <AnimatePresence>
-                {after && (menu.headings ?? []).filter((h) => h.page === p.page).map((h) => (
-                  <motion.span key={h.english} aria-label={`Section: ${h.english}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                    className="overlay-pill pointer-events-none absolute flex items-center whitespace-nowrap px-[0.2em] leading-none tracking-wide"
-                    style={{ ...profileVars(dishes[0]?.visual ?? menu.visual), left: `${(h.box.x / menu.w) * 100}%`, top: `${((h.box.y - pg.y0) / cropH) * 100}%`, width: `${(h.box.w / menu.w) * 100}%`, whiteSpace: "nowrap", overflow: "hidden", height: `${(h.box.h / cropH) * 100}%`, fontSize: `${(Math.min(h.box.h * 0.7, (h.box.w * 0.92) / (h.english.length * 0.5)) / menu.w) * 100}cqw`, fontStyle: "italic" } as MotionStyle}>
-                    {menu.overlay === "local" ? h.local : h.english}
-                  </motion.span>
-                ))}
-                {after && dishes.map((d, i) => <OverlayPill key={d.id} menu={menu} dish={d} visual={d.visual ?? sampled[d.id]} y0={pg.y0} cropH={cropH} index={i} on={isOn(p.selected, d.id)} onClick={() => p.toggle(d)} />)}
-              </AnimatePresence>
-            </motion.div>
-            {multi && (
-              <div className="mt-3 flex items-center justify-center gap-2">
-                {menu.pages.map((_, i) => (
-                  <button key={i} aria-label={`Page ${i + 1}`} onClick={() => { if (i !== p.page) p.setPage(i); }} className={`h-1.5 rounded-full transition-all ${i === p.page ? "w-6 bg-primary" : "w-1.5 bg-border"}`} />
-                ))}
-              </div>
-            )}
-          </>
-        )}
+        <DishList menu={menu} selected={p.selected} toggle={p.toggle} settings={settings} />
         <Picks dishes={p.selected.map((k) => resolveKey(Object.fromEntries(menu.dishes.map((d) => [d.id, d])), k)).filter((d): d is DecodedDish => !!d)} />
         <p className="mt-4 text-center text-sm text-muted-foreground">
-          {view === "overlay" && !after ? "Switch to After to tap dishes." : p.selected.length ? `${p.selected.length} selected · tap the button to add, hold to order now` : multi && view === "overlay" ? "Tap each dish you want. Swipe the menu to turn the page." : "Tap each dish you want. Hold the button to order instantly."}
+          {p.selected.length ? `${p.selected.length} selected · tap the button to add, hold to order now` : "Tap each dish you want. Hold the button to order instantly."}
         </p>
       </div>
 
       <BottomBar count={p.selected.length} cartCount={p.cartCount} cartTotal={p.cartTotal} liveCount={p.liveCount} liveTotal={p.liveTotal} onTap={p.onTap} onHold={p.onHold} />
     </div>
   );
+}
+
+/** Quick-jump chips: one per section title, or per page when a menu has no titles. */
+function sectionChips(menu: MenuDef): { id: string; label: string }[] {
+  const out: { id: string; label: string }[] = [];
+  menu.pages.forEach((pg, pi) => {
+    const list = menu.dishes.filter((d) => d.page === pi);
+    if (!list.length) return;
+    const groups = groupByHeading(list, (menu.headings ?? []).filter((h) => h.page === pi));
+    groups.forEach((g, gi) => out.push({ id: `sec-${pi}-${gi}`, label: g.heading?.english ?? pg.label }));
+  });
+  return out;
 }
 
 /** Puts each dish under the nearest section title above it (same column first), keeping menu order. */
@@ -348,7 +295,7 @@ function DishList({ menu, selected, toggle, settings }: { menu: MenuDef; selecte
           <section key={pi} className="mb-4">
             <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{pg.label}</p>
             {groupByHeading(list, (menu.headings ?? []).filter((h) => h.page === pi)).map((g, gi) => (
-              <div key={gi} className="mb-3">
+              <div key={gi} id={`sec-${pi}-${gi}`} className="mb-3 scroll-mt-2">
                 {g.heading && (
                   <div className="mb-2 mt-1 flex items-center gap-2 px-2" aria-label={`Section: ${g.heading.english}`}>
                     <span className="min-w-0 truncate font-display text-base italic"><span dir="auto" className="font-jp not-italic">{g.heading.local}</span> · {g.heading.english}</span>
@@ -394,40 +341,6 @@ function DishList({ menu, selected, toggle, settings }: { menu: MenuDef; selecte
         );
       })}
     </div>
-  );
-}
-
-function OverlayPill({ menu, dish, visual, y0, cropH, on, onClick, index }: { menu: MenuDef; dish: DecodedDish; visual?: VisualProfile | undefined; y0: number; cropH: number; on: boolean; onClick: () => void; index: number }) {
-  const { x, y, w, h } = dish.box;
-  const name = menu.overlay === "local" ? dish.localName : dish.englishName;
-  const low = (dish.confidence ?? 1) < 0.7;
-  // Tokyo boxes are irregular, so text wraps to fit; the others read as one even line like the print.
-  const wrap = menu.identity === "tokyo";
-  const lines = wrap && name.length > 14 && w / h < 5.5 ? (w / h < 1.8 ? 3 : 2) : 1;
-  const perLine = Math.ceil(name.length / lines);
-  const cw = menu.identity === "tapas" ? 0.62 : 0.52;
-  const fs = wrap ? Math.min((h / lines) * 0.78, w / (perLine * cw)) : Math.min(h * 0.62, (w * 0.92) / ((name.length + (dish.variants ? 1.5 : 0)) * cw));
-  return (
-    <motion.button
-      onClick={(e) => { e.stopPropagation(); onClick(); }}
-      aria-pressed={on}
-      aria-label={`${dish.englishName}, ${dish.variants ? `${dish.variants.length} options` : dish.priceText}${low ? ", unsure" : ""}`}
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: on ? 1.05 : 1, y: on ? -2 : 0 }}
-      exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.15 } }}
-      transition={{ ...spring, delay: index * 0.02 }}
-      className={`overlay-pill absolute flex items-center px-[0.2em] ${wrap ? "justify-center text-center" : "justify-start text-left"} leading-[1.05] tracking-tight transition-colors ${on ? "ring-2 ring-card" : ""} ${low ? "underline decoration-dotted underline-offset-2" : ""}`}
-      style={{ ...profileVars(visual), left: `${(x / menu.w) * 100}%`, top: `${((y - y0) / cropH) * 100}%`, ...(wrap ? { width: `${(w / menu.w) * 100}%` } : { width: `${(w / menu.w) * 100}%`, whiteSpace: "nowrap", overflow: "hidden" }), height: `${(h / cropH) * 100}%`, fontSize: `${(fs / menu.w) * 100}cqw` } as MotionStyle}
-    >
-      {name}{dish.variants && <span className="ml-[0.3em] opacity-70">▾</span>}
-      <AnimatePresence>
-        {on && (
-          <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={spring} className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-card text-primary shadow">
-            <Check className="h-3 w-3" strokeWidth={3.5} />
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </motion.button>
   );
 }
 

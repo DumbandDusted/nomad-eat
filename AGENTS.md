@@ -47,3 +47,5 @@ use the editor.
 - The connection badge reads `useConnection()` from `src/nomayd/connection.ts`; a backend calls `setConnection({mode, label?})` to override auto-detection. Why: badge wording must be configurable without UI changes.
 - List view groups dishes under the nearest section title above them (`groupByHeading` in src/routes/index.tsx). Why: menus read by category, not page order.
 - Onboarding allergy choices write straight to Settings (`allergens`, `allergyPrompt`); the demo speaks in segments with karaoke highlight. Why: one source of truth for safety preferences.
+
+- The menu screen is list-only (no photo overlay, no Before/After); scanning shows `DecodeRitual` in `src/nomayd/Decoding.tsx` before landing in the list. Why: user retired overlays as fragile with real OCR.

@@ -1,11 +1,12 @@
 import { useConnection } from "./connection";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Camera, Cloud, ImageUp, Keyboard, Maximize2, Mic, Plane, RefreshCw, Send, Sparkles, Volume2, WifiOff, X } from "lucide-react";
+import { ArrowLeft, Camera, Cloud, ImageUp, Keyboard, Maximize2, Mic, Plane, RefreshCw, Send, Volume2, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { haptic } from "./data";
 import { VOICE, type Lang } from "./menus";
 import { useOnline, useSettings } from "./settings";
 import { feel } from "./sound";
+import { DecodeRitual } from "./Decoding";
 
 /** Persistent ✈ On-device / ☁ Cloud indicator. */
 export function NetBadge({ className = "" }: { className?: string }) {
@@ -161,7 +162,7 @@ function Head({ title, kicker, onBack }: { title: string; kicker: string; onBack
 }
 
 /** Live viewfinder with reticle + laser sweep; gallery upload; demo fallback. */
-export function ScanScreen({ onBack, onDemo }: { onBack: () => void; onDemo: () => void }) {
+export function ScanScreen({ onBack, onDemo, chips }: { onBack: () => void; onDemo: () => void; chips: string[] }) {
   const video = useRef<HTMLVideoElement>(null);
   const [ask, setAsk] = useState(true);
   const [state, setState] = useState<"idle" | "live" | "denied" | "decoding">("idle");
@@ -177,9 +178,9 @@ export function ScanScreen({ onBack, onDemo }: { onBack: () => void; onDemo: () 
       setState("live");
     } catch { setState("denied"); haptic([30, 40, 30]); }
   };
-  const decode = () => { feel.done(); setState("decoding"); window.setTimeout(onDemo, 1800); };
+  const decode = () => { feel.done(); stream.current?.getTracks().forEach((t) => t.stop()); setState("decoding"); };
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 flex-1 flex-col">
       <Head title="Scan a menu" kicker="Le scanner" onBack={onBack} />
       <div className="relative mx-4 min-h-0 flex-1 overflow-hidden rounded-[2rem] bg-primary">
         <video ref={video} playsInline muted className={`absolute inset-0 h-full w-full object-cover ${state === "live" ? "" : "hidden"}`} />
@@ -195,15 +196,6 @@ export function ScanScreen({ onBack, onDemo }: { onBack: () => void; onDemo: () 
             <p className="text-sm opacity-80">{state === "denied" ? "Camera is blocked. Pick a photo from your gallery or try the demo menu." : "Point at the menu and hold steady."}</p>
           </div>
         )}
-        <AnimatePresence>
-          {state === "decoding" && (
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="absolute inset-x-4 bottom-4 rounded-2xl bg-card p-4">
-              <p className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="h-4 w-4 text-accent-foreground" />Reading dishes…</p>
-              <div className="mt-3 space-y-2">{[80, 60, 70].map((w, i) => <motion.div key={i} className="h-3 rounded-full bg-muted" style={{ width: `${w}%` }} animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1, repeat: Infinity, delay: i * 0.15 }} />)}</div>
-              <NetBadge className="mt-3" />
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center px-8 pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-5">
         <label className="grid h-12 w-12 cursor-pointer place-items-center rounded-full bg-card shadow-sm" aria-label="Pick from gallery">
@@ -211,9 +203,10 @@ export function ScanScreen({ onBack, onDemo }: { onBack: () => void; onDemo: () 
           <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setPhoto(URL.createObjectURL(f)); feel.select(); } }} />
         </label>
         <button aria-label="Capture menu" onClick={state === "live" || photo ? decode : () => setAsk(true)} className="grid h-20 w-20 place-items-center rounded-full bg-primary text-primary-foreground shadow-soft ring-[8px] ring-card active:scale-95 transition"><Camera className="h-7 w-7" /></button>
-        <button onClick={() => { feel.tap(); onDemo(); }} className="justify-self-end text-sm font-semibold">Try demo</button>
+        <button onClick={decode} className="justify-self-end text-sm font-semibold">Try demo</button>
       </div>
       <Rationale open={ask} kind="camera" onAllow={start} onCancel={() => setAsk(false)} />
+      {state === "decoding" && <DecodeRitual chips={chips} onDone={onDemo} />}
     </div>
   );
 }
